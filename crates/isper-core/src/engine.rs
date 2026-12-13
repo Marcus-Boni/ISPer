@@ -113,6 +113,9 @@ pub struct TranscribeRequest<'a> {
     pub decode: &'a DecodeConfig,
     /// `initial_prompt`: glossário e/ou o fim do bloco anterior.
     pub prompt: Option<&'a str>,
+    /// A parte do prompt que é glossário, nunca a fala anterior: um segmento
+    /// que só a lê de volta é descartado ([`crate::text::echoes_glossary`]).
+    pub glossary: Option<&'a str>,
 }
 
 /// Como carregar o modelo.
@@ -206,6 +209,7 @@ impl WhisperEngine {
                 lang,
                 decode: &decode,
                 prompt: initial_prompt,
+                glossary: initial_prompt,
             },
         )
     }
@@ -264,7 +268,10 @@ impl WhisperEngine {
         // Filtro de alucinações (texto de legenda inventado, loops, símbolos,
         // trechos que o modelo mesmo diz não serem fala).
         let before = segments.len();
-        let segments = crate::text::filter_hallucinations(segments);
+        let mut segments = crate::text::filter_hallucinations(segments);
+        if let Some(glossary) = req.glossary {
+            segments.retain(|s| !crate::text::echoes_glossary(&s.text, glossary));
+        }
         let dropped_segments = before - segments.len();
         if dropped_segments > 0 {
             tracing::debug!(

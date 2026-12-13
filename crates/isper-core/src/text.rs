@@ -183,6 +183,35 @@ fn is_repetition_loop(folded: &str) -> bool {
     false
 }
 
+/// `true` quando `text` é o glossário lido de volta, não fala: no silêncio, o
+/// Whisper pode repetir o `initial_prompt` inteiro ou o fim dele (o Handy viu
+/// o mesmo). O glossário se divide nos seus pedaços ("Vocabulário", "Rust",
+/// "OptTime"…, entre vírgulas, pontos e dois-pontos); três ou mais na ordem do
+/// glossário, cobrindo 90% das palavras do texto, são a lista. Uma frase que
+/// usa alguns termos tem outras palavras em volta e fica.
+pub fn echoes_glossary(text: &str, glossary: &str) -> bool {
+    let words = |s: &str| -> Vec<String> {
+        fold(s)
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(str::to_string)
+            .collect()
+    };
+    let said = words(text);
+    let (mut at, mut found, mut covered) = (0, 0, 0);
+    for piece in glossary.split([',', '.', ':', ';']).map(words) {
+        if piece.is_empty() || at + piece.len() > said.len() {
+            continue;
+        }
+        if let Some(offset) = said[at..].windows(piece.len()).position(|w| w == piece) {
+            at += offset + piece.len();
+            found += 1;
+            covered += piece.len();
+        }
+    }
+    found >= 3 && covered * 10 >= said.len() * 9
+}
+
 /// Remove segmentos alucinados e corta o "loop" de fim de bloco: o mesmo
 /// segmento repetido três ou mais vezes seguidas fica só com duas ocorrências
 /// (gente repete "sim, sim" de verdade; três iguais já é o modelo travado).
@@ -528,6 +557,7 @@ fn apply_dictionary_line(text: &str, terms: &[(Vec<String>, &str)]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::context::MeetingContext;
 
     fn seg(text: &str, p: f32) -> TranscriptSegment {
         TranscriptSegment {
@@ -541,6 +571,36 @@ mod tests {
     }
 
     // ---- alucinações
+    #[test]
+    fn glossario_lido_de_volta_nao_e_fala() {
+        // Os dois prompts reais: o do ditado e o da reunião.
+        let ditado = "Vocabulário: Kubernetes, Rust, OptTime, ERP.";
+        let reuniao =
+            MeetingContext::from_dictionary(&["Kubernetes".into(), "OptTime".into(), "ERP".into()])
+                .initial_prompt()
+                .expect("prompt");
+        // Inteiro, ou só o fim (o whisper.cpp guarda o final de um prompt longo).
+        assert!(echoes_glossary(ditado, ditado));
+        assert!(echoes_glossary("Kubernetes, Rust, OptTime, ERP.", ditado));
+        assert!(echoes_glossary(&reuniao, &reuniao));
+        assert!(echoes_glossary(
+            "Termos: Kubernetes, OptTime. Siglas: ERP.",
+            &reuniao
+        ));
+        // Fala de verdade com os termos fica.
+        assert!(!echoes_glossary("Kubernetes, Rust e OptTime", ditado));
+        assert!(!echoes_glossary(
+            "Subi o Kubernetes e o OptTime caiu de novo no ERP",
+            ditado
+        ));
+        assert!(!echoes_glossary(
+            "Reunião com a Tommasi sobre o ERP.",
+            &reuniao
+        ));
+        assert!(!echoes_glossary("Rust e OptTime", ditado));
+        assert!(!echoes_glossary("", ditado));
+    }
+
     #[test]
     fn detecta_frases_de_legenda_e_simbolos() {
         assert!(is_hallucination("Legendas pela comunidade Amara.org", 0.1));

@@ -711,6 +711,7 @@
   "overlay.mini-back": "voltar ao tamanho normal",
   "overlay.moment": "momento marcado em {at}",
   "overlay.pasted": "colado",
+  "overlay.paste-blocked": "janela de administrador: o texto ficou na área de transferência — cole com Ctrl+V",
   "overlay.polishing": "polindo com IA…",
   "overlay.ready": "pronto",
   "overlay.ready-shortcut": "pronto · {label}",

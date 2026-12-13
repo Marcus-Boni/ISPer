@@ -1077,6 +1077,7 @@ fn transcribe_partial(
         lang,
         decode: &decode,
         prompt: initial_prompt,
+        glossary: initial_prompt,
     };
     match engine.transcribe_with(&samples, req) {
         Ok(t) => {
