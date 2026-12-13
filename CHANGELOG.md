@@ -12,6 +12,10 @@ bata com ela.
 ## [Unreleased]
 
 ### Adicionado
+- **Pausa que encerra o ditado.** Em Configurações → Ditado, escolha quanto
+  silêncio encerra o toque e fale: de 0,8 s a 5 s (o padrão continua 1,2 s).
+  Com 3 s dá para pensar no meio da frase sem o ISPer colar antes da hora.
+  Segurando o atalho, nada muda: o ditado só termina quando você solta.
 - **Seu nome no Teams.** Em Configurações → Reuniões, com "Identificar
   falantes do Teams" ligado, um campo diz ao ISPer como o Teams mostra você.
   Vazio, vale o nome da sua conta do Windows.

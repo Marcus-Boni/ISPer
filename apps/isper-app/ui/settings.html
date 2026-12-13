@@ -170,6 +170,15 @@
   </div>
   <p class="hint" data-i18n="settings.ditado.anotar-hint">Como o ditado: segure e fale, ou toque e fale. As tarefas que você disser aparecem numa janela pequena para revisar; Enter salva na tela Hoje.</p>
   <p class="hint" data-i18n="settings.ditado.gravar-atalho-clique-pressione-combinacao">"Gravar atalho": clique e pressione a combinação (ex.: Ctrl+Shift+K). Letras, números, F1–F12 e Espaço, com pelo menos um modificador; F-keys podem ir sozinhas. Se a combinação estiver ocupada por outro programa, o ISPer avisa e usa a próxima livre.</p>
+  <label class="lbl" for="dictpause" data-i18n="settings.ditado.pausa">Pausa que encerra o ditado</label>
+  <select id="dictpause" class="field">
+    <option value="800" data-i18n="settings.ditado.pausa-08">0,8 s (rápido)</option>
+    <option value="1200" data-i18n="settings.ditado.pausa-12">1,2 s (padrão)</option>
+    <option value="2000" data-i18n="settings.ditado.pausa-2">2 s</option>
+    <option value="3000" data-i18n="settings.ditado.pausa-3">3 s (para pensar)</option>
+    <option value="5000" data-i18n="settings.ditado.pausa-5">5 s</option>
+  </select>
+  <p class="hint" data-i18n="settings.ditado.pausa-hint">Vale para o toque e fale: toque no atalho, fale, e o ISPer cola depois de você ficar em silêncio por esse tempo. Segurando o atalho, nada para sozinho: pense o quanto quiser e solte quando terminar.</p>
   <label class="lbl" for="mic" data-i18n="settings.ditado.microfone">Microfone</label>
   <select id="mic" class="field"><option value="" data-i18n="settings.ditado.padrao-sistema">(padrão do sistema)</option></select>
   <p class="hint" data-i18n="settings.ditado.vale-ditado-canal-eu-reunioes">Vale para o ditado e para o canal "Eu" das reuniões. Se o aparelho escolhido não estiver conectado na hora, o ISPer usa o padrão e avisa no log.</p>
@@ -708,6 +717,7 @@
       $('after').value = s.after_meeting || 'notify';
       $('calldetect').value = s.call_detect || 'notify';
       $('voicecmd').checked = s.voice_commands !== false;
+      $('dictpause').value = String(s.dictation_pause_ms || 1200);
       $('lang').value = s.lang || 'pt';
       $('dict').value = s.dictionary || '';
       $('source').value = s.meeting_source || 'system';
@@ -1028,6 +1038,7 @@
         polish_style: $('pstyle').value,
         after_meeting: $('after').value,
         voice_commands: $('voicecmd').checked,
+        dictation_pause_ms: Number($('dictpause').value) || 1200,
         auto_update_check: $('autoupdate').checked,
         // Um prazo escolhido mas não confirmado não vale: volta ao salvo.
         retention_days: ($('retconfirm').hidden ? Number($('retention').value) : Number(retentionSaved)) || 0,

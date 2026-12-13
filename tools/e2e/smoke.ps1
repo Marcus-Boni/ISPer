@@ -68,6 +68,17 @@ $campos = EvJson 'settings.html' 'JSON.stringify({ spk: !!document.getElementByI
 Check ($campos.spk -and $campos.fin -and $campos.thr) "Configuracoes tem os campos do passe final (participantes, passe final, limiar)"
 Check ($campos.spkVal -eq [string]$s.meeting_speakers -and $campos.finVal -eq ($s.final_pass -ne $false)) "campos do passe final carregados do backend (participantes=$($campos.spkVal), passe final=$($campos.finVal))"
 
+# Pausa do toque e fale: carrega o valor atual, salva 3 s e volta ao que era.
+$pausa = { EvJson 'settings.html' 'JSON.stringify({ ok: !!document.getElementById("dictpause"), v: (document.getElementById("dictpause")||{}).value })' }
+$p0 = & $pausa
+Check ($p0.ok -and $p0.v -eq [string]$s.dictation_pause_ms) "pausa do ditado carregada do backend ($($p0.v) ms)"
+Ev 'settings.html' '(() => { document.getElementById("dictpause").value = "3000"; document.getElementById("save").click(); return "ok"; })()' | Out-Null
+Start-Sleep -Seconds 2
+Check ((Invoke-Isper 'get_settings' 'undefined' 'settings.html').dictation_pause_ms -eq 3000) "Salvar guarda a pausa de 3 s"
+Ev 'settings.html' "(() => { document.getElementById('dictpause').value = '$($p0.v)'; document.getElementById('save').click(); return 'ok'; })()" | Out-Null
+Start-Sleep -Seconds 2
+Check ((Invoke-Isper 'get_settings' 'undefined' 'settings.html').dictation_pause_ms -eq [int]$p0.v) "pausa do ditado de volta a $($p0.v) ms"
+
 # Indicador: mostra, troca para legendas, volta ao modo original.
 $original = if ($st.overlay_captions) { 'captions' } elseif ((Invoke-Isper 'overlay_prefs').mini) { 'mini' } else { 'normal' }
 Invoke-Isper 'show_indicator_cmd' | Out-Null

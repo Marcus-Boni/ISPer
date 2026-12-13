@@ -439,6 +439,9 @@ fn main() {
             app.state::<AppState>()
                 .audio
                 .set_device(cfg.input_device.clone());
+            app.state::<AppState>()
+                .audio
+                .set_pause(dictation_pause(&cfg));
 
             // Overlay: nunca focável; tamanho (mini/normal) e posição lembrados.
             overlay.set_focusable(false)?;
