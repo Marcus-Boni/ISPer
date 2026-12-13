@@ -11,6 +11,24 @@ bata com ela.
 
 ## [Unreleased]
 
+### Adicionado
+- **Seu nome no Teams.** Em Configurações → Reuniões, com "Identificar
+  falantes do Teams" ligado, um campo diz ao ISPer como o Teams mostra você.
+  Vazio, vale o nome da sua conta do Windows.
+- **Quem fala pelo microfone aberto.** Com o painel Pessoas aberto e só uma
+  outra pessoa de microfone aberto, as falas dos participantes ganham o nome
+  dela.
+
+### Corrigido
+- **Nomes do Teams no Teams novo.** O Teams não escreve mais "(Você)" na
+  chamada, e por isso uma chamada de dois nunca dava o nome da outra pessoa.
+  Agora o ISPer acha você no painel Pessoas pelo seu nome. O painel também é
+  lido pelos ids do Teams, que não mudam com o idioma.
+- **Aviso quando os nomes do Teams não podem funcionar.** Com a opção ligada
+  e a fonte em "Todo o sistema" (ou sem o passe final, ou sem os modelos de
+  diarização), o indicador diz o que falta assim que a reunião começa. Antes,
+  a gravação seguia sem nomes e sem aviso.
+
 ## [0.30.0] - 2026-11-22
 
 As reuniões ganham lugar. A tela Projetos organiza todas elas por projeto,

@@ -533,6 +533,23 @@ pub(crate) struct FinalNames {
     pub(crate) expected_rev: i64,
 }
 
+const SKIP_SOURCE: &str = "a fonte do áudio não é \"Só o Microsoft Teams\"";
+const SKIP_FINAL_PASS: &str = "o passe final está desligado";
+const SKIP_DIARIZE: &str = "os modelos de diarização não estão instalados";
+
+/// O que falta, nas palavras da tela, quando é o usuário quem resolve nas
+/// Configurações: vira o aviso do indicador na hora em que a gravação começa
+/// (a opção ligada sem efeito nenhum passava despercebida). O Teams fechado
+/// já tem o aviso do próprio loopback.
+fn missing_key(why: &str) -> Option<&'static str> {
+    match why {
+        SKIP_SOURCE => Some("settings.reunioes.teams-names-need-source"),
+        SKIP_FINAL_PASS => Some("settings.reunioes.teams-names-need-final"),
+        SKIP_DIARIZE => Some("settings.reunioes.teams-names-need-diar"),
+        _ => None,
+    }
+}
+
 /// Por que a coleta não começou (vai para o log).
 ///
 /// A fonte precisa gravar um processo: "Só o Microsoft Teams" na tela, ou
@@ -548,11 +565,11 @@ fn skip_reason(cfg: &config::AppConfig, binding: &CaptureBinding) -> Option<&'st
         LoopbackSource::parse(&cfg.meeting_source),
         LoopbackSource::Process { .. }
     ) {
-        Some("a fonte do áudio não é \"Só o Microsoft Teams\"")
+        Some(SKIP_SOURCE)
     } else if !cfg.final_pass {
-        Some("o passe final está desligado")
+        Some(SKIP_FINAL_PASS)
     } else if !isper_diarize::models_installed() {
-        Some("os modelos de diarização não estão instalados")
+        Some(SKIP_DIARIZE)
     } else if binding.current().pid.is_none() {
         Some("o Teams não estava aberto: o áudio é o do sistema inteiro")
     } else {
@@ -562,11 +579,13 @@ fn skip_reason(cfg: &config::AppConfig, binding: &CaptureBinding) -> Option<&'st
 
 impl TeamsNamesSession {
     /// Começa a coleta da gravação que acabou de abrir, se a opção estiver
-    /// ligada e os pré-requisitos valerem.
+    /// ligada e os pré-requisitos valerem. Ligada sem um deles, o que falta
+    /// entra em `warnings` (o indicador mostra).
     pub(crate) fn start_if_enabled(
         app: &AppHandle,
         started: Instant,
         binding: Arc<CaptureBinding>,
+        warnings: &mut Vec<String>,
     ) -> Option<Self> {
         let cfg = app.state::<AppState>().config.lock_or_recover().clone();
         if !cfg.teams_speaker_names {
@@ -574,6 +593,14 @@ impl TeamsNamesSession {
         }
         if let Some(why) = skip_reason(&cfg, &binding) {
             tracing::info!("nomes do Teams: não vou ler a chamada ({why})");
+            if let Some(key) = missing_key(why) {
+                let items = crate::i18n::tr(app, key);
+                warnings.push(crate::i18n::trv(
+                    app,
+                    "overlay.teams-names-missing",
+                    &[("items", items)],
+                ));
+            }
             return None;
         }
         Some(Self::start(started, binding))
@@ -814,7 +841,8 @@ pub(crate) fn names_for_rows(
         );
         return Vec::new();
     }
-    let a = attribute_rows(rows, &evidence.observations);
+    let my_names = my_names(&app.state::<AppState>().config.lock_or_recover());
+    let a = attribute_rows(rows, &evidence.observations, my_names);
     let r = &a.report;
     tracing::info!(
         meeting_id,
@@ -843,11 +871,34 @@ pub(crate) fn names_for_rows(
     }
 }
 
+/// O nome de exibição da conta do Windows.
+#[cfg(windows)]
+pub(crate) fn windows_name() -> Option<String> {
+    speaker_names::uia::windows_display_name()
+}
+
+#[cfg(not(windows))]
+pub(crate) fn windows_name() -> Option<String> {
+    None
+}
+
+/// Quem é você no painel do Teams: o nome das Configurações, ou, vazio, o
+/// da conta do Windows.
+fn my_names(cfg: &config::AppConfig) -> Vec<String> {
+    let set = cfg.teams_my_name.trim();
+    if set.is_empty() {
+        windows_name().into_iter().collect()
+    } else {
+        vec![set.to_string()]
+    }
+}
+
 /// A atribuição sobre as falas do passe final: "Eu" e "Participantes" nunca
 /// recebem nome (não têm grupo de diarização).
 fn attribute_rows(
     rows: &[final_pass::Row],
     observations: &[Observation],
+    my_names: Vec<String>,
 ) -> speaker_names::Attribution {
     let segments: Vec<RemoteSegment> = rows
         .iter()
@@ -857,7 +908,11 @@ fn attribute_rows(
             end_secs: f64::from(*end),
         })
         .collect();
-    speaker_names::attribute(observations, &segments, &Rules::default())
+    let rules = Rules {
+        my_names,
+        ..Rules::default()
+    };
+    speaker_names::attribute(observations, &segments, &rules)
 }
 
 #[cfg(test)]
@@ -885,14 +940,22 @@ mod tests {
                 speaking: vec!["Ana".into()],
                 participants: vec!["Ana".into(), "Bruno".into()],
                 me: Some("Bruno".into()),
+                mics: vec![Some(false), None],
+                roster_total: Some(2),
             },
         };
         let json = serde_json::to_string(&line).unwrap();
         assert_eq!(
             json,
-            r#"{"qpc":42,"state":"ok","reading":{"speaking":["Ana"],"participants":["Ana","Bruno"],"me":"Bruno"}}"#
+            r#"{"qpc":42,"state":"ok","reading":{"speaking":["Ana"],"participants":["Ana","Bruno"],"me":"Bruno","mics":[false,null],"roster_total":2}}"#
         );
         assert_eq!(serde_json::from_str::<ReaderLine>(&json).unwrap(), line);
+        // Uma linha sem o microfone (o roteiro do e2e, um leitor antigo) ainda vale.
+        let old: ReaderLine = serde_json::from_str(
+            r#"{"qpc":42,"state":"ok","reading":{"speaking":["Ana"],"participants":["Ana","Bruno"],"me":"Bruno"}}"#,
+        )
+        .unwrap();
+        assert!(old.reading.mics.is_empty() && old.reading.roster_total.is_none());
         // Estado fora da chamada, sem leitura.
         let gap: ReaderLine =
             serde_json::from_str(r#"{"qpc":1,"state":"no-call-window"}"#).unwrap();
@@ -987,6 +1050,7 @@ mod tests {
             speaking: vec!["Ana Souza".into()],
             participants: vec!["Bruno".into(), "Ana Souza".into(), "Carla".into()],
             me: Some("Bruno".into()),
+            ..CallReading::default()
         };
         let obs: Vec<Observation> = (0..40)
             .map(|i| Observation {
@@ -1001,7 +1065,7 @@ mod tests {
             ("Participantes".into(), 5.0, 8.0, "c".into()),
             ("Participante 1".into(), 9.0, 12.0, "d".into()),
         ];
-        let a = attribute_rows(&rows, &obs);
+        let a = attribute_rows(&rows, &obs, Vec::new());
         assert_eq!(
             a.names,
             [
@@ -1041,6 +1105,29 @@ mod tests {
             binding.set(Some(4242));
             assert_eq!(skip_reason(&cfg, &binding), None);
         }
+    }
+
+    #[test]
+    fn aviso_da_gravacao_diz_o_que_falta_nos_dois_idiomas() {
+        for why in [SKIP_SOURCE, SKIP_FINAL_PASS, SKIP_DIARIZE] {
+            let key = missing_key(why).expect(why);
+            for lang in ["pt-BR", "en"] {
+                let items = crate::i18n::tr_lang(lang, key, &[]);
+                assert_ne!(items, key, "{lang}: {key}");
+                let msg = crate::i18n::tr_lang(
+                    lang,
+                    "overlay.teams-names-missing",
+                    &[("items", items.clone())],
+                );
+                assert!(
+                    msg.contains(&items) && !msg.contains("{items}"),
+                    "{lang}: {msg}"
+                );
+            }
+        }
+        // O Teams fechado já tem o aviso do loopback; fora do Windows não há
+        // opção.
+        assert_eq!(missing_key("só no Windows"), None);
     }
 
     #[test]

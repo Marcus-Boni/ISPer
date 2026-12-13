@@ -25,7 +25,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::teams::{CallReading, name_key};
+use super::teams::{CallReading, name_key, resolve_me};
 
 /// Em que estado estava a leitura.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,9 +90,17 @@ pub struct Rules {
     /// Exigir o painel Pessoas para validar quem foi marcado falando (sem
     /// ele, não há como saber se há homônimos).
     pub require_roster: bool,
-    /// Numa chamada de duas pessoas, com "(Você)" conhecido, o áudio dos
+    /// Numa chamada de duas pessoas, com você conhecido, o áudio dos
     /// participantes é o da outra pessoa.
     pub two_party: bool,
+    /// Ninguém marcado falando, e o painel inteiro à vista com exatamente
+    /// uma outra pessoa de microfone aberto: o áudio dos participantes é o
+    /// dela (quem está com mudo não se ouve).
+    pub open_mic: bool,
+    /// Os nomes de quem usa o ISPer (a configuração, a conta do Windows):
+    /// o Teams novo não marca "(Você)", então você é a linha do painel com
+    /// um destes nomes ([`resolve_me`]).
+    pub my_names: Vec<String>,
 }
 
 impl Default for Rules {
@@ -105,6 +113,8 @@ impl Default for Rules {
             group_consensus: 0.8,
             require_roster: true,
             two_party: true,
+            open_mic: true,
+            my_names: Vec::new(),
         }
     }
 }
@@ -175,7 +185,7 @@ fn who_at(o: &Observation, rules: &Rules) -> Option<(String, String)> {
         return None;
     }
     let r = &o.reading;
-    let me = r.me.as_deref().map(name_key);
+    let me = resolve_me(r, &rules.my_names).map(|m| name_key(&m));
     let is_me = |n: &str| me.as_deref() == Some(name_key(n).as_str());
     // Presença: quantas linhas do painel cada nome tem (2+ = homônimos).
     let mut roster: BTreeMap<String, (usize, &str)> = BTreeMap::new();
@@ -202,20 +212,46 @@ fn who_at(o: &Observation, rules: &Rules) -> Option<(String, String)> {
                 None => None,
             }
         }
+        // Ninguém marcado: só com você no painel, uma vez, e sem homônimos.
         0 => {
-            if !rules.two_party || roster.len() != 2 || roster.values().any(|(n, _)| *n != 1) {
-                return None;
-            }
             let me = me?;
-            if !roster.contains_key(&me) {
+            if roster.get(&me).map(|(n, _)| *n) != Some(1) || roster.values().any(|(n, _)| *n != 1)
+            {
                 return None;
             }
-            roster
-                .into_iter()
-                .find(|(k, _)| *k != me)
-                .map(|(k, (_, shown))| (k, shown.to_string()))
+            if roster.len() == 2 {
+                return rules
+                    .two_party
+                    .then(|| roster.into_iter().find(|(k, _)| *k != me))
+                    .flatten()
+                    .map(|(k, (_, shown))| (k, shown.to_string()));
+            }
+            rules.open_mic.then(|| open_mic(r, &me)).flatten()
         }
     }
+}
+
+/// A única outra pessoa de microfone aberto no painel, quando ele está
+/// inteiro à vista: toda linha diz o estado do microfone, e há tantas
+/// linhas quanto o cabeçalho conta (uma lista comprida pode não estar toda
+/// na árvore). Duas abertas, ou alguma sem estado, não apontam ninguém.
+fn open_mic(r: &CallReading, me: &str) -> Option<(String, String)> {
+    if r.mics.len() != r.participants.len() || r.roster_total != Some(r.participants.len()) {
+        return None;
+    }
+    let mut open = None;
+    for (p, mic) in r.participants.iter().zip(&r.mics) {
+        if name_key(p) == me {
+            continue;
+        }
+        match mic {
+            None => return None,
+            Some(false) if open.is_some() => return None,
+            Some(false) => open = Some(p),
+            Some(true) => {}
+        }
+    }
+    open.map(|p| (name_key(p), p.clone()))
 }
 
 /// Um trecho do relógio do áudio em que uma leitura vale.
@@ -402,6 +438,7 @@ mod tests {
             speaking: speaking.iter().map(|s| s.to_string()).collect(),
             participants: participants.iter().map(|s| s.to_string()).collect(),
             me: me.map(Into::into),
+            ..CallReading::default()
         }
     }
 
@@ -621,6 +658,131 @@ mod tests {
         assert_eq!(
             attribute(&obs, &[seg(1, 1.0, 4.0), seg(1, 6.0, 12.0)], &no_lag()).names,
             [None, None]
+        );
+    }
+
+    #[test]
+    fn chamada_de_dois_sabe_quem_e_voce_pelo_seu_nome() {
+        // O Teams novo não escreve "(Você)": o nome da configuração ou do
+        // Windows é que diz.
+        let r = reading(&[], &[ME, "José Antônio"], None);
+        let obs = every(0.0, 20.0, &r);
+        let segs = [seg(1, 1.0, 4.0), seg(1, 6.0, 12.0)];
+        let mine = |names: &[&str]| Rules {
+            my_names: names.iter().map(|n| n.to_string()).collect(),
+            ..no_lag()
+        };
+        assert_eq!(
+            attribute(&obs, &segs, &mine(&["bruno lima"])).names,
+            [Some("José Antônio".into()), Some("José Antônio".into())]
+        );
+        // Um nome que não é o de ninguém no painel não vira "você".
+        assert_eq!(
+            attribute(&obs, &segs, &mine(&["Bruno"])).names,
+            [None, None]
+        );
+    }
+
+    /// Uma leitura com o painel inteiro: quem está, o microfone de cada um
+    /// (`true` = mudo) e o cabeçalho com a contagem.
+    fn painel(rows: &[(&str, Option<bool>)], total: Option<usize>) -> CallReading {
+        CallReading {
+            participants: rows.iter().map(|(n, _)| n.to_string()).collect(),
+            mics: rows.iter().map(|(_, m)| *m).collect(),
+            roster_total: total,
+            ..CallReading::default()
+        }
+    }
+
+    #[test]
+    fn so_uma_outra_pessoa_de_microfone_aberto_e_quem_fala() {
+        let segs = [seg(1, 1.0, 4.0), seg(1, 6.0, 12.0)];
+        let rules = Rules {
+            my_names: vec![ME.into()],
+            ..no_lag()
+        };
+        let names =
+            |r: &CallReading, rules: &Rules| attribute(&every(0.0, 20.0, r), &segs, rules).names;
+        // Você aberto, a Ana aberta, o João com mudo: o som é da Ana.
+        let ok = painel(
+            &[
+                (ME, Some(false)),
+                ("Ana Souza", Some(false)),
+                ("João Ávila", Some(true)),
+            ],
+            Some(3),
+        );
+        assert_eq!(
+            names(&ok, &rules),
+            [Some("Ana Souza".into()), Some("Ana Souza".into())]
+        );
+        let none = [None, None];
+        // Sem saber quem é você, o seu microfone aberto confundiria.
+        assert_eq!(names(&ok, &no_lag()), none);
+        // Sem a regra, nada.
+        let off = Rules {
+            open_mic: false,
+            ..rules.clone()
+        };
+        assert_eq!(names(&ok, &off), none);
+        // Duas pessoas abertas.
+        let two = painel(
+            &[
+                (ME, Some(true)),
+                ("Ana Souza", Some(false)),
+                ("João Ávila", Some(false)),
+            ],
+            Some(3),
+        );
+        assert_eq!(names(&two, &rules), none);
+        // Uma linha sem o estado do microfone.
+        let unknown = painel(
+            &[
+                (ME, Some(true)),
+                ("Ana Souza", Some(false)),
+                ("João Ávila", None),
+            ],
+            Some(3),
+        );
+        assert_eq!(names(&unknown, &rules), none);
+        // O cabeçalho conta mais gente do que a árvore trouxe (lista longa),
+        // ou não apareceu.
+        let partial = painel(
+            &[
+                (ME, Some(true)),
+                ("Ana Souza", Some(false)),
+                ("João Ávila", Some(true)),
+            ],
+            Some(9),
+        );
+        assert_eq!(names(&partial, &rules), none);
+        let no_header = painel(
+            &[
+                (ME, Some(true)),
+                ("Ana Souza", Some(false)),
+                ("João Ávila", Some(true)),
+            ],
+            None,
+        );
+        assert_eq!(names(&no_header, &rules), none);
+        // Homônimos no painel.
+        let twins = painel(
+            &[
+                (ME, Some(true)),
+                ("Ana Souza", Some(false)),
+                ("Ana Souza", Some(true)),
+            ],
+            Some(3),
+        );
+        assert_eq!(names(&twins, &rules), none);
+        // Alguém marcado falando vale mais que o microfone.
+        let marked = CallReading {
+            speaking: vec!["João Ávila".into()],
+            ..ok.clone()
+        };
+        assert_eq!(
+            names(&marked, &rules),
+            [Some("João Ávila".into()), Some("João Ávila".into())]
         );
     }
 

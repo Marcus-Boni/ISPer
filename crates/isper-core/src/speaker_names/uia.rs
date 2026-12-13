@@ -32,7 +32,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{BOOL, Interface};
 
 use super::attribute::ObservationState;
-use super::teams::{is_call_window, read_call};
+use super::teams::{TALKING_CLASS, is_call_window, read_call};
 use super::tree::{MAX_DEPTH, MAX_NODES, MAX_WINDOWS, UiNode, UiWindow, clip, uia_role};
 
 /// Um app que parou de responder perde a leitura depois disto.
@@ -209,8 +209,18 @@ fn node(el: &IUIAutomationElement, depth: usize, budget: &mut usize) -> UiNode {
         let name = text(el.CachedName());
         let help = text(el.CachedHelpText()).filter(|h| Some(h) != name.as_ref());
         let automation_id = text(el.CachedAutomationId());
-        let classes: Vec<String> = text(el.CachedClassName())
-            .map(|c| c.split_whitespace().take(20).map(str::to_string).collect())
+        // Sem o corte de texto: a classe de quem fala pode vir depois de
+        // dezenas de classes do Fluent, e não pode cair.
+        let classes: Vec<String> = el
+            .CachedClassName()
+            .map(|c| {
+                c.to_string()
+                    .split_whitespace()
+                    .enumerate()
+                    .filter(|(i, c)| *i < 20 || *c == TALKING_CLASS)
+                    .map(|(_, c)| c.to_string())
+                    .collect()
+            })
             .unwrap_or_default();
         let mut children = Vec::new();
         if depth < MAX_DEPTH
@@ -235,6 +245,26 @@ fn node(el: &IUIAutomationElement, depth: usize, budget: &mut usize) -> UiNode {
             children,
         }
     }
+}
+
+/// O nome de exibição da conta do Windows ("Ana Souza"), que costuma ser o
+/// mesmo que o Teams mostra; `None` quando o Windows não sabe.
+pub fn windows_display_name() -> Option<String> {
+    use windows::Win32::Security::Authentication::Identity::{GetUserNameExW, NameDisplay};
+    let mut buf = [0u16; 256];
+    let mut len = buf.len() as u32;
+    // SAFETY: o buffer e o tamanho dele são válidos; a função escreve no
+    // máximo `len` caracteres e devolve em `len` quantos escreveu.
+    let ok = unsafe {
+        GetUserNameExW(
+            NameDisplay,
+            Some(windows::core::PWSTR(buf.as_mut_ptr())),
+            &mut len,
+        )
+    };
+    let name = String::from_utf16_lossy(&buf[..(len as usize).min(buf.len())]);
+    let name = name.trim();
+    (ok && !name.is_empty()).then(|| name.to_string())
 }
 
 /// `root` e todos os descendentes dele (o Teams novo: `ms-teams.exe` →
