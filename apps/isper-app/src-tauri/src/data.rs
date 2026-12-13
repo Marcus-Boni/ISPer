@@ -296,8 +296,8 @@ pub(crate) fn export_diagnostics(app: AppHandle) -> Result<String, String> {
         ),
         ("versoes.txt".into(), versions_text().into_bytes()),
     ];
-    if let Some(p) = config::path() {
-        push_file(&mut entries, "config.toml", &p);
+    if let Some(text) = config::path().and_then(|p| std::fs::read_to_string(p).ok()) {
+        entries.push(("config.toml".into(), redact_config(&text).into_bytes()));
     }
     if let Some(p) = crate::paths::roaming_dir().map(|d| d.join("llm.toml")) {
         push_file(&mut entries, "llm.toml", &p);
@@ -326,6 +326,21 @@ pub(crate) fn export_diagnostics(app: AppHandle) -> Result<String, String> {
     tracing::info!(path = %dest.display(), entries = refs.len(), "diagnóstico exportado");
     reveal(&dest);
     Ok(dest.display().to_string())
+}
+
+/// O `config.toml` do pacote sem o seu nome no Teams: é o nome de uma pessoa,
+/// e o pacote não leva nome de ninguém (ADR 0027).
+fn redact_config(text: &str) -> String {
+    text.lines()
+        .map(|l| {
+            if l.trim_start().starts_with("teams_my_name") && !l.ends_with("\"\"") {
+                "teams_my_name = \"‹nome›\""
+            } else {
+                l
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn push_file(entries: &mut Vec<(String, Vec<u8>)>, name: &str, path: &Path) {
@@ -393,6 +408,18 @@ fn redact_log(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pacote_leva_a_configuracao_sem_o_seu_nome_no_teams() {
+        let cfg = "lang = \"pt\"\nteams_my_name = \"Ana Souza\"\nteams_speaker_names = true";
+        let out = redact_config(cfg);
+        assert!(!out.contains("Ana"), "{out}");
+        assert!(out.contains("teams_my_name = \"‹nome›\""), "{out}");
+        assert!(out.contains("lang = \"pt\"") && out.contains("teams_speaker_names = true"));
+        // Vazio fica como está.
+        let empty = "teams_my_name = \"\"";
+        assert_eq!(redact_config(empty), empty);
+    }
 
     #[test]
     fn redact_troca_so_as_linhas_com_texto_ditado() {

@@ -256,6 +256,11 @@
   <label class="switch mt8"><input type="checkbox" id="teamsnames" aria-describedby="teamsnameshint teamsnamesreq"><span class="track"><span class="thumb"></span></span><span data-i18n="settings.reunioes.teams-names">Identificar falantes do Teams (beta)</span></label>
   <p class="hint" id="teamsnameshint" data-i18n="settings.reunioes.teams-names-hint">Durante a gravação, o ISPer lê a janela da chamada do Teams e, depois do passe final, dá às falas dos participantes o nome que o Teams mostrava.</p>
   <p class="hint" id="teamsnamesreq" role="status" aria-live="polite" hidden></p>
+  <div id="teamsmynamebox" hidden>
+    <label class="lbl" for="teamsmyname" data-i18n="settings.reunioes.teams-my-name">Seu nome no Teams</label>
+    <input type="text" id="teamsmyname" class="field" spellcheck="false" autocomplete="off" aria-describedby="teamsmynamehint">
+    <p class="hint" id="teamsmynamehint" data-i18n="settings.reunioes.teams-my-name-hint">O Teams não marca quem é você na chamada: o ISPer procura o seu nome no painel Pessoas. Vazio, vale o nome da sua conta do Windows; escreva aqui se o Teams mostra você com outro nome.</p>
+  </div>
   <label class="lbl" data-i18n="settings.reunioes.quem-falou-diarizacao">Quem falou o quê (diarização)</label>
   <div class="row">
     <span class="hint m0" id="diarstate">…</span>
@@ -725,6 +730,8 @@
       $('speakers').value = String(s.meeting_speakers || 0);
       $('finalpass').checked = s.final_pass !== false;
       $('teamsnames').checked = !!s.teams_speaker_names;
+      $('teamsmyname').value = s.teams_my_name || '';
+      $('teamsmyname').placeholder = s.teams_windows_name || '';
       teamsNamesReq();
       $('importwatch').checked = s.import_watch !== false;
       $('meetinginbox').checked = s.meeting_inbox !== false;
@@ -828,6 +835,7 @@
   let diarReady = null;
   function teamsNamesReq() {
     const box = $('teamsnamesreq');
+    $('teamsmynamebox').hidden = !$('teamsnames').checked;
     if (!$('teamsnames').checked) { box.hidden = true; return; }
     const missing = [];
     if ($('source').value !== 'teams') missing.push(t('settings.reunioes.teams-names-need-source'));
@@ -975,7 +983,7 @@
   $('provider').addEventListener('change', () => { $('llmbasebox').hidden = $('provider').value !== 'openai'; });
   const SAVED_BY_BUTTON = new Set(['shortcut', 'lang', 'dict', 'source', 'provider', 'model', 'llmbase', 'autostart', 'showhome', 'mic',
     'mshortcut', 'markshortcut', 'copilotshortcut', 'captureshortcut', 'polish', 'pstyle', 'after', 'voicecmd', 'autoupdate', 'retention',
-    'speakers', 'finalpass', 'teamsnames', 'importwatch', 'meetinginbox', 'meetingprep', 'diarthr', 'calldetect', 'insights', 'insint', 'copfilter', 'embprovider',
+    'speakers', 'finalpass', 'teamsnames', 'teamsmyname', 'importwatch', 'meetinginbox', 'meetingprep', 'diarthr', 'calldetect', 'insights', 'insint', 'copfilter', 'embprovider',
     'embmodel', 'embbase']);
   let isDirty = false;
   function setDirty(on) {
@@ -1026,6 +1034,7 @@
         meeting_speakers: Number($('speakers').value) || 0,
         final_pass: $('finalpass').checked,
         teams_speaker_names: $('teamsnames').checked,
+        teams_my_name: $('teamsmyname').value.trim(),
         import_watch: $('importwatch').checked,
         meeting_inbox: $('meetinginbox').checked,
         meeting_prep: $('meetingprep').checked,

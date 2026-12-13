@@ -1,0 +1,1730 @@
+[
+  {
+    "title": "‹título›",
+    "tree": {
+      "r": "window",
+      "t": "‹90›",
+      "c": [
+        "TeamsWebView"
+      ],
+      "k": [
+        {
+          "r": "pane",
+          "c": [
+            "TeamsOverlay"
+          ]
+        },
+        {
+          "r": "pane",
+          "c": [
+            "Chrome_WidgetWin_0"
+          ],
+          "k": [
+            {
+              "r": "pane",
+              "c": [
+                "Chrome_WidgetWin_0"
+              ]
+            },
+            {
+              "r": "pane",
+              "c": [
+                "Chrome_WidgetWin_0"
+              ]
+            },
+            {
+              "r": "pane",
+              "c": [
+                "Chrome_WidgetWin_0"
+              ]
+            },
+            {
+              "r": "pane",
+              "c": [
+                "Chrome_WidgetWin_0"
+              ]
+            },
+            {
+              "r": "pane",
+              "c": [
+                "Chrome_WidgetWin_0"
+              ]
+            },
+            {
+              "r": "pane",
+              "t": "‹90›",
+              "c": [
+                "Chrome_WidgetWin_1"
+              ],
+              "k": [
+                {
+                  "r": "pane",
+                  "c": [
+                    "Intermediate",
+                    "D3D",
+                    "Window"
+                  ]
+                },
+                {
+                  "r": "pane",
+                  "t": "‹108›",
+                  "c": [
+                    "RootView"
+                  ],
+                  "k": [
+                    {
+                      "r": "pane",
+                      "c": [
+                        "NonClientView"
+                      ],
+                      "k": [
+                        {
+                          "r": "pane",
+                          "c": [
+                            "EmbeddedBrowserTabRootView"
+                          ]
+                        },
+                        {
+                          "r": "pane",
+                          "c": [
+                            "NativeFrameView"
+                          ],
+                          "k": [
+                            {
+                              "r": "pane",
+                              "c": [
+                                "ClientView"
+                              ],
+                              "k": [
+                                {
+                                  "r": "pane",
+                                  "t": "‹20›",
+                                  "i": "6470",
+                                  "c": [
+                                    "Chrome_RenderWidgetHostHWND"
+                                  ],
+                                  "k": [
+                                    {
+                                      "r": "document",
+                                      "t": "‹90›",
+                                      "i": "RootWebArea",
+                                      "k": [
+                                        {
+                                          "r": "pane",
+                                          "k": [
+                                            {
+                                              "r": "group",
+                                              "i": "app",
+                                              "k": [
+                                                {
+                                                  "r": "group",
+                                                  "c": [
+                                                    "___1bna0ji",
+                                                    "f10pi13n",
+                                                    "f22iagw",
+                                                    "f1vx9l62",
+                                                    "f1l02sjl",
+                                                    "fly5x3f",
+                                                    "fprs0cq",
+                                                    "fy77jfu"
+                                                  ],
+                                                  "k": [
+                                                    {
+                                                      "r": "group",
+                                                      "c": [
+                                                        "fui-AppLayout",
+                                                        "___1qw8lf9",
+                                                        "f1ewtqcl",
+                                                        "f13qh94s",
+                                                        "f1l02sjl",
+                                                        "f1immsc2",
+                                                        "f6dzj5z",
+                                                        "f10pi13n",
+                                                        "fly5x3f",
+                                                        "f1eay3tv",
+                                                        "f1uxznzt",
+                                                        "fm9jat7",
+                                                        "f138vucn"
+                                                      ],
+                                                      "k": [
+                                                        {
+                                                          "r": "group",
+                                                          "c": [
+                                                            "fui-AppLayoutArea",
+                                                            "___1w77opl",
+                                                            "f1ewtqcl",
+                                                            "f1immsc2",
+                                                            "f6dzj5z",
+                                                            "f10pi13n",
+                                                            "f1lvyeyc",
+                                                            "fg8on96",
+                                                            "f12yfnp8",
+                                                            "fibhlys",
+                                                            "fav8ueh",
+                                                            "f19l78gq",
+                                                            "f1asspy",
+                                                            "ff8gh7k",
+                                                            "fyb0dc9",
+                                                            "f1760aly",
+                                                            "f1pvy21g",
+                                                            "fb2y73i",
+                                                            "ffoc445",
+                                                            "f4iuumn"
+                                                          ],
+                                                          "k": [
+                                                            {
+                                                              "r": "group",
+                                                              "k": [
+                                                                {
+                                                                  "r": "group",
+                                                                  "i": "titlebar-end-slot-start",
+                                                                  "c": [
+                                                                    "fui-Flex",
+                                                                    "___1gzszts",
+                                                                    "f22iagw"
+                                                                  ]
+                                                                },
+                                                                {
+                                                                  "r": "group",
+                                                                  "c": [
+                                                                    "fui-Primitive"
+                                                                  ],
+                                                                  "k": [
+                                                                    {
+                                                                      "r": "button",
+                                                                      "t": "‹42›",
+                                                                      "i": "more-options-header",
+                                                                      "c": [
+                                                                        "fui-Button",
+                                                                        "r1f29ykk",
+                                                                        "___qxlgbu0",
+                                                                        "fhovq9v",
+                                                                        "f1p3nwhy",
+                                                                        "f11589ue",
+                                                                        "f1q5o8ev",
+                                                                        "f1pdflbu",
+                                                                        "f1s2aq7o",
+                                                                        "f146ro5n",
+                                                                        "f1s2uweq",
+                                                                        "fr80ssc",
+                                                                        "f1ukrpxl",
+                                                                        "fecsdlb",
+                                                                        "f139oj5f",
+                                                                        "ft1hn21",
+                                                                        "fuxngvv",
+                                                                        "fy5bs14",
+                                                                        "f1q1yqic",
+                                                                        "fhvnf4x"
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                },
+                                                                {
+                                                                  "r": "group",
+                                                                  "t": "‹31›"
+                                                                },
+                                                                {
+                                                                  "r": "separator",
+                                                                  "c": [
+                                                                    "fui-Divider",
+                                                                    "___1ybvdys",
+                                                                    "f122n59",
+                                                                    "f1ewtqcl",
+                                                                    "f22iagw",
+                                                                    "f1vx9l62",
+                                                                    "fepjonw",
+                                                                    "f10pi13n",
+                                                                    "fk6fouc",
+                                                                    "fy9rknc",
+                                                                    "figsok6",
+                                                                    "fwrc4pm",
+                                                                    "f17mccla",
+                                                                    "fyl8oag",
+                                                                    "f16vkdww",
+                                                                    "fhsnbul",
+                                                                    "f1gw3sf2",
+                                                                    "f1ly5f7u",
+                                                                    "f1s3tz6t",
+                                                                    "f1wl9k8s"
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        },
+                                                        {
+                                                          "r": "group",
+                                                          "c": [
+                                                            "fui-AppLayoutArea",
+                                                            "___cf0g930",
+                                                            "f1ewtqcl",
+                                                            "f1immsc2",
+                                                            "f6dzj5z",
+                                                            "f10pi13n",
+                                                            "f1lvyeyc",
+                                                            "fg8on96",
+                                                            "f12yfnp8",
+                                                            "f1x1ewgs",
+                                                            "fav8ueh",
+                                                            "f19l78gq",
+                                                            "f1asspy",
+                                                            "ff8gh7k",
+                                                            "fyb0dc9",
+                                                            "f1760aly",
+                                                            "f1pvy21g",
+                                                            "fb2y73i",
+                                                            "ffoc445",
+                                                            "f4iuumn"
+                                                          ],
+                                                          "k": [
+                                                            {
+                                                              "r": "group"
+                                                            }
+                                                          ]
+                                                        },
+                                                        {
+                                                          "r": "group",
+                                                          "c": [
+                                                            "fui-AppLayoutArea",
+                                                            "___6o1tt30",
+                                                            "f1ewtqcl",
+                                                            "f1immsc2",
+                                                            "f6dzj5z",
+                                                            "f10pi13n",
+                                                            "f1lvyeyc",
+                                                            "fg8on96",
+                                                            "f12yfnp8",
+                                                            "f1x1ewgs",
+                                                            "fav8ueh",
+                                                            "f19l78gq",
+                                                            "f1asspy",
+                                                            "ff8gh7k",
+                                                            "fyb0dc9",
+                                                            "f1760aly",
+                                                            "f1pvy21g",
+                                                            "fb2y73i",
+                                                            "ffoc445",
+                                                            "f4iuumn"
+                                                          ],
+                                                          "k": [
+                                                            {
+                                                              "r": "group",
+                                                              "k": [
+                                                                {
+                                                                  "r": "group",
+                                                                  "c": [
+                                                                    "fui-Flex",
+                                                                    "vdi-occlusion",
+                                                                    "___111n4xs",
+                                                                    "f13qh94s",
+                                                                    "fxugw4r",
+                                                                    "f1e8zem4",
+                                                                    "fxppcr1",
+                                                                    "f1m2n5bn",
+                                                                    "f1a3p1vp",
+                                                                    "fc5wo7j",
+                                                                    "f8c585h",
+                                                                    "f1xqy1su",
+                                                                    "f4n8ehx",
+                                                                    "fly5x3f",
+                                                                    "f1a0xhq5",
+                                                                    "f1j5cklc",
+                                                                    "f1o4mb00"
+                                                                  ],
+                                                                  "k": [
+                                                                    {
+                                                                      "r": "tool bar",
+                                                                      "t": "‹22›",
+                                                                      "i": "indicators",
+                                                                      "c": [
+                                                                        "fui-Toolbar",
+                                                                        "___1z2su50",
+                                                                        "f22iagw",
+                                                                        "f122n59",
+                                                                        "f1mk8lai",
+                                                                        "fn45zha"
+                                                                      ],
+                                                                      "k": [
+                                                                        {
+                                                                          "r": "button",
+                                                                          "t": "‹22›",
+                                                                          "i": "e2ee-status",
+                                                                          "c": [
+                                                                            "fui-Button",
+                                                                            "r1f29ykk",
+                                                                            "___155bo5v",
+                                                                            "f1p3nwhy",
+                                                                            "f11589ue",
+                                                                            "f1q5o8ev",
+                                                                            "f1pdflbu",
+                                                                            "f1wf6e08",
+                                                                            "f1s2uweq",
+                                                                            "fr80ssc",
+                                                                            "f1ukrpxl",
+                                                                            "fecsdlb",
+                                                                            "fnokxdv",
+                                                                            "ft1hn21",
+                                                                            "fuxngvv",
+                                                                            "fkoldzo",
+                                                                            "fhvnf4x",
+                                                                            "fb6swo4",
+                                                                            "f1klyf7k",
+                                                                            "f232fm2"
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "r": "text",
+                                                                          "t": "‹21›",
+                                                                          "i": "call-duration-custom",
+                                                                          "c": [
+                                                                            "fui-Primitive",
+                                                                            "___1u16hn8",
+                                                                            "f1wf6e08",
+                                                                            "f8wwgaz",
+                                                                            "f6ixzk8",
+                                                                            "f90h6l",
+                                                                            "f1uo6wrk",
+                                                                            "fnokxdv",
+                                                                            "f1c8e6bp",
+                                                                            "f1rl9w6r",
+                                                                            "fgibpt1",
+                                                                            "f1rifsds",
+                                                                            "f68x01u",
+                                                                            "fnvab1m",
+                                                                            "f1s184ao",
+                                                                            "f1716v0x",
+                                                                            "f1sw78cg",
+                                                                            "f1lcx95k",
+                                                                            "fs5wusb",
+                                                                            "f122n59"
+                                                                          ],
+                                                                          "k": [
+                                                                            {
+                                                                              "r": "group",
+                                                                              "c": [
+                                                                                "fui-Primitive",
+                                                                                "___46gqwt0",
+                                                                                "fkfq4zb",
+                                                                                "fz5stix",
+                                                                                "f1hgmx08"
+                                                                              ],
+                                                                              "k": [
+                                                                                {
+                                                                                  "r": "text",
+                                                                                  "t": "‹5›"
+                                                                                }
+                                                                              ]
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    },
+                                                                    {
+                                                                      "r": "tool bar",
+                                                                      "t": "‹20›",
+                                                                      "i": "horizontalMiddleEnd",
+                                                                      "c": [
+                                                                        "fui-Toolbar",
+                                                                        "___16ujc90",
+                                                                        "f22iagw",
+                                                                        "f122n59",
+                                                                        "f1mk8lai",
+                                                                        "fn45zha",
+                                                                        "fn9xixx",
+                                                                        "fly5x3f",
+                                                                        "fy77jfu",
+                                                                        "f4d9j23"
+                                                                      ],
+                                                                      "k": [
+                                                                        {
+                                                                          "r": "group",
+                                                                          "c": [
+                                                                            "fui-SplitButton",
+                                                                            "___19qvvg7",
+                                                                            "ftuwxu6",
+                                                                            "fsxf2b5",
+                                                                            "f10pi13n",
+                                                                            "fmrv4ls",
+                                                                            "f14uur2j",
+                                                                            "fye5tvs",
+                                                                            "f1e8brtx",
+                                                                            "fxp12j1",
+                                                                            "fr7y8no",
+                                                                            "f1b65x5h",
+                                                                            "f16kf41h",
+                                                                            "ffl6mx9",
+                                                                            "f1mww3cx",
+                                                                            "f1s184ao",
+                                                                            "f1u36ktv",
+                                                                            "fochlyj"
+                                                                          ],
+                                                                          "k": [
+                                                                            {
+                                                                              "r": "button",
+                                                                              "t": "Desativar mudo do microfone",
+                                                                              "i": "microphone-button",
+                                                                              "c": [
+                                                                                "fui-Button",
+                                                                                "r1f29ykk",
+                                                                                "___19tt4em",
+                                                                                "ftsixi",
+                                                                                "f1wf6e08",
+                                                                                "f1h648pw",
+                                                                                "f1s2uweq",
+                                                                                "fr80ssc",
+                                                                                "f1ukrpxl",
+                                                                                "fecsdlb",
+                                                                                "fnokxdv",
+                                                                                "ft1hn21",
+                                                                                "fuxngvv",
+                                                                                "fy5bs14",
+                                                                                "f1q1yqic",
+                                                                                "fhvnf4x",
+                                                                                "fb6swo4",
+                                                                                "f1klyf7k",
+                                                                                "f232fm2",
+                                                                                "fwga7ee"
+                                                                              ]
+                                                                            },
+                                                                            {
+                                                                              "r": "button",
+                                                                              "t": "‹21›",
+                                                                              "i": "audio-button-configure",
+                                                                              "c": [
+                                                                                "fui-Button",
+                                                                                "r1f29ykk",
+                                                                                "fui-MenuButton",
+                                                                                "___lj2yv30",
+                                                                                "ftsixi",
+                                                                                "f1p3nwhy",
+                                                                                "f11589ue",
+                                                                                "f1q5o8ev",
+                                                                                "f1pdflbu",
+                                                                                "f1wf6e08",
+                                                                                "f1h648pw",
+                                                                                "f1s2uweq",
+                                                                                "fr80ssc",
+                                                                                "f1ukrpxl",
+                                                                                "fecsdlb",
+                                                                                "fnokxdv",
+                                                                                "ft1hn21",
+                                                                                "fuxngvv",
+                                                                                "fkoldzo",
+                                                                                "fhvnf4x"
+                                                                              ]
+                                                                            }
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "r": "group",
+                                                                          "c": [
+                                                                            "fui-SplitButton",
+                                                                            "___19qvvg7",
+                                                                            "ftuwxu6",
+                                                                            "fsxf2b5",
+                                                                            "f10pi13n",
+                                                                            "fmrv4ls",
+                                                                            "f14uur2j",
+                                                                            "fye5tvs",
+                                                                            "f1e8brtx",
+                                                                            "fxp12j1",
+                                                                            "fr7y8no",
+                                                                            "f1b65x5h",
+                                                                            "f16kf41h",
+                                                                            "ffl6mx9",
+                                                                            "f1mww3cx",
+                                                                            "f1s184ao",
+                                                                            "f1u36ktv",
+                                                                            "fochlyj"
+                                                                          ],
+                                                                          "k": [
+                                                                            {
+                                                                              "r": "button",
+                                                                              "t": "‹13›",
+                                                                              "i": "video-button",
+                                                                              "c": [
+                                                                                "fui-Button",
+                                                                                "r1f29ykk",
+                                                                                "___19tt4em",
+                                                                                "ftsixi",
+                                                                                "f1wf6e08",
+                                                                                "f1h648pw",
+                                                                                "f1s2uweq",
+                                                                                "fr80ssc",
+                                                                                "f1ukrpxl",
+                                                                                "fecsdlb",
+                                                                                "fnokxdv",
+                                                                                "ft1hn21",
+                                                                                "fuxngvv",
+                                                                                "fy5bs14",
+                                                                                "f1q1yqic",
+                                                                                "fhvnf4x",
+                                                                                "fb6swo4",
+                                                                                "f1klyf7k",
+                                                                                "f232fm2",
+                                                                                "fwga7ee"
+                                                                              ]
+                                                                            },
+                                                                            {
+                                                                              "r": "button",
+                                                                              "t": "‹21›",
+                                                                              "i": "video-button-configure",
+                                                                              "c": [
+                                                                                "fui-Button",
+                                                                                "r1f29ykk",
+                                                                                "fui-MenuButton",
+                                                                                "___lj2yv30",
+                                                                                "ftsixi",
+                                                                                "f1p3nwhy",
+                                                                                "f11589ue",
+                                                                                "f1q5o8ev",
+                                                                                "f1pdflbu",
+                                                                                "f1wf6e08",
+                                                                                "f1h648pw",
+                                                                                "f1s2uweq",
+                                                                                "fr80ssc",
+                                                                                "f1ukrpxl",
+                                                                                "fecsdlb",
+                                                                                "fnokxdv",
+                                                                                "ft1hn21",
+                                                                                "fuxngvv",
+                                                                                "fkoldzo",
+                                                                                "fhvnf4x"
+                                                                              ]
+                                                                            }
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "r": "button",
+                                                                          "t": "‹12›",
+                                                                          "i": "share-button",
+                                                                          "c": [
+                                                                            "fui-Button",
+                                                                            "r1f29ykk",
+                                                                            "___1lj7lvq",
+                                                                            "ftsixi",
+                                                                            "f1wf6e08",
+                                                                            "f1h648pw",
+                                                                            "f1s2uweq",
+                                                                            "fr80ssc",
+                                                                            "f1ukrpxl",
+                                                                            "fecsdlb",
+                                                                            "fnokxdv",
+                                                                            "ft1hn21",
+                                                                            "fuxngvv",
+                                                                            "fy5bs14",
+                                                                            "f1q1yqic",
+                                                                            "fhvnf4x",
+                                                                            "fb6swo4",
+                                                                            "f1klyf7k",
+                                                                            "f232fm2",
+                                                                            "fwga7ee"
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "r": "separator",
+                                                                          "i": "‹id›",
+                                                                          "c": [
+                                                                            "fui-Divider",
+                                                                            "___13yspvx",
+                                                                            "f22iagw",
+                                                                            "f1lwjmbk",
+                                                                            "f1mk8lai",
+                                                                            "f122n59",
+                                                                            "f1ewtqcl",
+                                                                            "f1vx9l62",
+                                                                            "fqerorx",
+                                                                            "f10pi13n",
+                                                                            "fk6fouc",
+                                                                            "fy9rknc",
+                                                                            "figsok6",
+                                                                            "fwrc4pm",
+                                                                            "f17mccla",
+                                                                            "fyl8oag",
+                                                                            "f16vkdww",
+                                                                            "fhsnbul",
+                                                                            "f1gw3sf2",
+                                                                            "f1ly5f7u"
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "r": "group",
+                                                                          "c": [
+                                                                            "___1htsh8o",
+                                                                            "f1acs6jw",
+                                                                            "f14t3ns0"
+                                                                          ],
+                                                                          "k": [
+                                                                            {
+                                                                              "r": "button",
+                                                                              "t": "‹6›",
+                                                                              "i": "reaction-menu-button",
+                                                                              "c": [
+                                                                                "fui-Button",
+                                                                                "r1f29ykk",
+                                                                                "___1lj7lvq",
+                                                                                "ftsixi",
+                                                                                "f1wf6e08",
+                                                                                "f1h648pw",
+                                                                                "f1s2uweq",
+                                                                                "fr80ssc",
+                                                                                "f1ukrpxl",
+                                                                                "fecsdlb",
+                                                                                "fnokxdv",
+                                                                                "ft1hn21",
+                                                                                "fuxngvv",
+                                                                                "fy5bs14",
+                                                                                "f1q1yqic",
+                                                                                "fhvnf4x",
+                                                                                "fb6swo4",
+                                                                                "f1klyf7k",
+                                                                                "f232fm2",
+                                                                                "fwga7ee"
+                                                                              ]
+                                                                            }
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "r": "group",
+                                                                          "c": [
+                                                                            "___1htsh8o",
+                                                                            "f1acs6jw",
+                                                                            "f14t3ns0"
+                                                                          ],
+                                                                          "k": [
+                                                                            {
+                                                                              "r": "button",
+                                                                              "t": "Chat",
+                                                                              "i": "chat-button",
+                                                                              "c": [
+                                                                                "fui-Button",
+                                                                                "r1f29ykk",
+                                                                                "___1lj7lvq",
+                                                                                "ftsixi",
+                                                                                "f1wf6e08",
+                                                                                "f1h648pw",
+                                                                                "f1s2uweq",
+                                                                                "fr80ssc",
+                                                                                "f1ukrpxl",
+                                                                                "fecsdlb",
+                                                                                "fnokxdv",
+                                                                                "ft1hn21",
+                                                                                "fuxngvv",
+                                                                                "fy5bs14",
+                                                                                "f1q1yqic",
+                                                                                "fhvnf4x",
+                                                                                "fb6swo4",
+                                                                                "f1klyf7k",
+                                                                                "f232fm2",
+                                                                                "fwga7ee"
+                                                                              ]
+                                                                            }
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "r": "group",
+                                                                          "c": [
+                                                                            "___1htsh8o",
+                                                                            "f1acs6jw",
+                                                                            "f14t3ns0"
+                                                                          ],
+                                                                          "k": [
+                                                                            {
+                                                                              "r": "button",
+                                                                              "t": "Pessoas",
+                                                                              "i": "roster-button",
+                                                                              "c": [
+                                                                                "fui-Button",
+                                                                                "r1f29ykk",
+                                                                                "___1lj7lvq",
+                                                                                "ftsixi",
+                                                                                "f1wf6e08",
+                                                                                "f1h648pw",
+                                                                                "f1s2uweq",
+                                                                                "fr80ssc",
+                                                                                "f1ukrpxl",
+                                                                                "fecsdlb",
+                                                                                "fnokxdv",
+                                                                                "ft1hn21",
+                                                                                "fuxngvv",
+                                                                                "fy5bs14",
+                                                                                "f1q1yqic",
+                                                                                "fhvnf4x",
+                                                                                "fb6swo4",
+                                                                                "f1klyf7k",
+                                                                                "f232fm2",
+                                                                                "fwga7ee"
+                                                                              ]
+                                                                            }
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "r": "separator",
+                                                                          "i": "‹id›",
+                                                                          "c": [
+                                                                            "fui-Divider",
+                                                                            "___13yspvx",
+                                                                            "f22iagw",
+                                                                            "f1lwjmbk",
+                                                                            "f1mk8lai",
+                                                                            "f122n59",
+                                                                            "f1ewtqcl",
+                                                                            "f1vx9l62",
+                                                                            "fqerorx",
+                                                                            "f10pi13n",
+                                                                            "fk6fouc",
+                                                                            "fy9rknc",
+                                                                            "figsok6",
+                                                                            "fwrc4pm",
+                                                                            "f17mccla",
+                                                                            "fyl8oag",
+                                                                            "f16vkdww",
+                                                                            "fhsnbul",
+                                                                            "f1gw3sf2",
+                                                                            "f1ly5f7u"
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "r": "button",
+                                                                          "t": "‹6›",
+                                                                          "i": "recording-button",
+                                                                          "c": [
+                                                                            "fui-Button",
+                                                                            "r1f29ykk",
+                                                                            "___1pts4gz",
+                                                                            "ftsixi",
+                                                                            "f1wf6e08",
+                                                                            "f1h648pw",
+                                                                            "f1s2uweq",
+                                                                            "fr80ssc",
+                                                                            "f1ukrpxl",
+                                                                            "fecsdlb",
+                                                                            "fnokxdv",
+                                                                            "ft1hn21",
+                                                                            "fuxngvv",
+                                                                            "fy5bs14",
+                                                                            "f1q1yqic",
+                                                                            "fhvnf4x",
+                                                                            "fb6swo4",
+                                                                            "f1klyf7k",
+                                                                            "f232fm2",
+                                                                            "fwga7ee"
+                                                                          ],
+                                                                          "k": [
+                                                                            {
+                                                                              "r": "group",
+                                                                              "c": [
+                                                                                "fui-Primitive",
+                                                                                "___1t2mu4m",
+                                                                                "f10pi13n",
+                                                                                "ftuwxu6"
+                                                                              ]
+                                                                            },
+                                                                            {
+                                                                              "r": "text",
+                                                                              "t": "‹6›"
+                                                                            }
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "r": "separator",
+                                                                          "i": "‹id›",
+                                                                          "c": [
+                                                                            "fui-Divider",
+                                                                            "___13yspvx",
+                                                                            "f22iagw",
+                                                                            "f1lwjmbk",
+                                                                            "f1mk8lai",
+                                                                            "f122n59",
+                                                                            "f1ewtqcl",
+                                                                            "f1vx9l62",
+                                                                            "fqerorx",
+                                                                            "f10pi13n",
+                                                                            "fk6fouc",
+                                                                            "fy9rknc",
+                                                                            "figsok6",
+                                                                            "fwrc4pm",
+                                                                            "f17mccla",
+                                                                            "fyl8oag",
+                                                                            "f16vkdww",
+                                                                            "fhsnbul",
+                                                                            "f1gw3sf2",
+                                                                            "f1ly5f7u"
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "r": "group",
+                                                                          "c": [
+                                                                            "___5juo2j0",
+                                                                            "fkn17b6",
+                                                                            "f1bnoopa",
+                                                                            "ffzw24k"
+                                                                          ],
+                                                                          "k": [
+                                                                            {
+                                                                              "r": "button",
+                                                                              "t": "‹4›",
+                                                                              "i": "callingButtons-showMoreBtn",
+                                                                              "c": [
+                                                                                "fui-Button",
+                                                                                "r1f29ykk",
+                                                                                "___1lj7lvq",
+                                                                                "ftsixi",
+                                                                                "f1wf6e08",
+                                                                                "f1h648pw",
+                                                                                "f1s2uweq",
+                                                                                "fr80ssc",
+                                                                                "f1ukrpxl",
+                                                                                "fecsdlb",
+                                                                                "fnokxdv",
+                                                                                "ft1hn21",
+                                                                                "fuxngvv",
+                                                                                "fy5bs14",
+                                                                                "f1q1yqic",
+                                                                                "fhvnf4x",
+                                                                                "fb6swo4",
+                                                                                "f1klyf7k",
+                                                                                "f232fm2",
+                                                                                "fwga7ee"
+                                                                              ]
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    },
+                                                                    {
+                                                                      "r": "group",
+                                                                      "t": "‹20›",
+                                                                      "i": "horizontalEnd",
+                                                                      "c": [
+                                                                        "fui-Toolbar",
+                                                                        "___1z2su50",
+                                                                        "f22iagw",
+                                                                        "f122n59",
+                                                                        "f1mk8lai",
+                                                                        "fn45zha"
+                                                                      ],
+                                                                      "k": [
+                                                                        {
+                                                                          "r": "group",
+                                                                          "c": [
+                                                                            "fui-SplitButton",
+                                                                            "___19qvvg7",
+                                                                            "ftuwxu6",
+                                                                            "fsxf2b5",
+                                                                            "f10pi13n",
+                                                                            "fmrv4ls",
+                                                                            "f14uur2j",
+                                                                            "fye5tvs",
+                                                                            "f1e8brtx",
+                                                                            "fxp12j1",
+                                                                            "fr7y8no",
+                                                                            "f1b65x5h",
+                                                                            "f16kf41h",
+                                                                            "ffl6mx9",
+                                                                            "f1mww3cx",
+                                                                            "f1s184ao",
+                                                                            "f1u36ktv",
+                                                                            "fochlyj"
+                                                                          ],
+                                                                          "k": [
+                                                                            {
+                                                                              "r": "button",
+                                                                              "t": "Sair",
+                                                                              "i": "hangup-button",
+                                                                              "c": [
+                                                                                "fui-Button",
+                                                                                "r1f29ykk",
+                                                                                "___1t89j6p",
+                                                                                "ftsixi",
+                                                                                "f1pikq0",
+                                                                                "f1usghc4",
+                                                                                "f1s2uweq",
+                                                                                "fr80ssc",
+                                                                                "f1ukrpxl",
+                                                                                "fecsdlb",
+                                                                                "fnokxdv",
+                                                                                "ft1hn21",
+                                                                                "fuxngvv",
+                                                                                "fy5bs14",
+                                                                                "f1q1yqic",
+                                                                                "fhvnf4x",
+                                                                                "fb6swo4",
+                                                                                "f1klyf7k",
+                                                                                "f232fm2",
+                                                                                "fwga7ee"
+                                                                              ]
+                                                                            },
+                                                                            {
+                                                                              "r": "button",
+                                                                              "t": "‹11›",
+                                                                              "i": "hangup-button-more-options",
+                                                                              "c": [
+                                                                                "fui-Button",
+                                                                                "r1f29ykk",
+                                                                                "fui-MenuButton",
+                                                                                "___oqfqsp0",
+                                                                                "ftsixi",
+                                                                                "f1p3nwhy",
+                                                                                "f11589ue",
+                                                                                "f1q5o8ev",
+                                                                                "f1pdflbu",
+                                                                                "f1pikq0",
+                                                                                "f1usghc4",
+                                                                                "f1s2uweq",
+                                                                                "fr80ssc",
+                                                                                "f1ukrpxl",
+                                                                                "fecsdlb",
+                                                                                "fnokxdv",
+                                                                                "ft1hn21",
+                                                                                "fuxngvv",
+                                                                                "fkoldzo",
+                                                                                "fhvnf4x"
+                                                                              ]
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    },
+                                                                    {
+                                                                      "r": "status bar",
+                                                                      "i": "DndLiveRegion-2"
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        },
+                                                        {
+                                                          "r": "group",
+                                                          "c": [
+                                                            "fui-AppLayoutArea",
+                                                            "___14v2gdm",
+                                                            "f1ewtqcl",
+                                                            "f1immsc2",
+                                                            "f6dzj5z",
+                                                            "f10pi13n",
+                                                            "f1lvyeyc",
+                                                            "fg8on96",
+                                                            "f12yfnp8",
+                                                            "fibhlys",
+                                                            "fav8ueh",
+                                                            "f1c6xg6v",
+                                                            "f1asspy",
+                                                            "ff8gh7k",
+                                                            "fyb0dc9",
+                                                            "f1760aly",
+                                                            "f1pvy21g",
+                                                            "fb2y73i",
+                                                            "ffoc445",
+                                                            "f4iuumn"
+                                                          ],
+                                                          "k": [
+                                                            {
+                                                              "r": "group"
+                                                            }
+                                                          ]
+                                                        },
+                                                        {
+                                                          "r": "group",
+                                                          "c": [
+                                                            "fui-AppLayoutArea",
+                                                            "___1vs2uut",
+                                                            "f1ewtqcl",
+                                                            "f1immsc2",
+                                                            "f6dzj5z",
+                                                            "f10pi13n",
+                                                            "f1lvyeyc",
+                                                            "fg8on96",
+                                                            "f12yfnp8",
+                                                            "fibhlys",
+                                                            "fav8ueh",
+                                                            "f19l78gq",
+                                                            "f1asspy",
+                                                            "ff8gh7k",
+                                                            "fyb0dc9",
+                                                            "f1760aly",
+                                                            "f1pvy21g",
+                                                            "fb2y73i",
+                                                            "ffoc445",
+                                                            "f4iuumn"
+                                                          ],
+                                                          "k": [
+                                                            {
+                                                              "r": "group",
+                                                              "c": [
+                                                                "___px86z80",
+                                                                "f1vx9l62"
+                                                              ],
+                                                              "k": [
+                                                                {
+                                                                  "r": "group",
+                                                                  "c": [
+                                                                    "fui-Flex",
+                                                                    "___1m6cf63",
+                                                                    "f22iagw",
+                                                                    "fly5x3f",
+                                                                    "f1l02sjl"
+                                                                  ],
+                                                                  "k": [
+                                                                    {
+                                                                      "r": "group",
+                                                                      "c": [
+                                                                        "fui-Flex",
+                                                                        "___qud7ig0",
+                                                                        "f22iagw",
+                                                                        "f1vx9l62",
+                                                                        "fly5x3f",
+                                                                        "f1l02sjl",
+                                                                        "f10pi13n"
+                                                                      ],
+                                                                      "k": [
+                                                                        {
+                                                                          "r": "group",
+                                                                          "c": [
+                                                                            "___77lcry0",
+                                                                            "f10pi13n"
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "r": "group",
+                                                                          "c": [
+                                                                            "fui-Flex",
+                                                                            "___99zx0i0",
+                                                                            "f22iagw",
+                                                                            "fly5x3f",
+                                                                            "f1l02sjl",
+                                                                            "f10pi13n",
+                                                                            "f1rmlqtg",
+                                                                            "fqerorx",
+                                                                            "f1neuvcm",
+                                                                            "f1ponoqd"
+                                                                          ],
+                                                                          "k": [
+                                                                            {
+                                                                              "r": "group",
+                                                                              "c": [
+                                                                                "fui-Flex",
+                                                                                "___pultml0",
+                                                                                "f22iagw",
+                                                                                "f4d9j23",
+                                                                                "f122n59",
+                                                                                "fly5x3f",
+                                                                                "f1l02sjl",
+                                                                                "f1euv43f"
+                                                                              ]
+                                                                            },
+                                                                            {
+                                                                              "r": "group",
+                                                                              "t": "‹34›",
+                                                                              "c": [
+                                                                                "fui-Flex",
+                                                                                "___1o5nuec",
+                                                                                "f22iagw",
+                                                                                "fly5x3f",
+                                                                                "f1l02sjl",
+                                                                                "f1jhi6b8",
+                                                                                "f1a3p1vp",
+                                                                                "f1ngn1p8"
+                                                                              ],
+                                                                              "k": [
+                                                                                {
+                                                                                  "r": "group",
+                                                                                  "c": [
+                                                                                    "fui-Flex",
+                                                                                    "___p2lnz80",
+                                                                                    "f22iagw",
+                                                                                    "f1vx9l62",
+                                                                                    "f1ktbn1t",
+                                                                                    "f3ev47i",
+                                                                                    "fpjto39",
+                                                                                    "f1euv43f",
+                                                                                    "ffvuocu",
+                                                                                    "fdhnlf0",
+                                                                                    "f8c585h"
+                                                                                  ]
+                                                                                },
+                                                                                {
+                                                                                  "r": "group",
+                                                                                  "c": [
+                                                                                    "___87nhvx0",
+                                                                                    "fau6ura",
+                                                                                    "f3052tw",
+                                                                                    "lpcCommonWeb-hoverTarget",
+                                                                                    "lpc-hover-target-container"
+                                                                                  ]
+                                                                                },
+                                                                                {
+                                                                                  "r": "group",
+                                                                                  "c": [
+                                                                                    "fui-Flex",
+                                                                                    "___10rbwke",
+                                                                                    "f22iagw",
+                                                                                    "f18w1nra",
+                                                                                    "f1euv43f",
+                                                                                    "f1i1t8d1",
+                                                                                    "f4d9j23",
+                                                                                    "fgsmnjn",
+                                                                                    "fly5x3f",
+                                                                                    "f17mccla",
+                                                                                    "f1ihwxza",
+                                                                                    "f51sv5o",
+                                                                                    "fezquic",
+                                                                                    "fqa7tw4",
+                                                                                    "f10ix316"
+                                                                                  ],
+                                                                                  "k": [
+                                                                                    {
+                                                                                      "r": "group",
+                                                                                      "i": "call-status",
+                                                                                      "c": [
+                                                                                        "fui-StyledText",
+                                                                                        "___2e8efh0",
+                                                                                        "f1x0m3f5",
+                                                                                        "fb86gi6",
+                                                                                        "f19n0e5",
+                                                                                        "fl43uef"
+                                                                                      ],
+                                                                                      "k": [
+                                                                                        {
+                                                                                          "r": "text",
+                                                                                          "t": "‹36›"
+                                                                                        }
+                                                                                      ]
+                                                                                    }
+                                                                                  ]
+                                                                                }
+                                                                              ]
+                                                                            }
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "r": "group",
+                                                                          "c": [
+                                                                            "fui-Flex",
+                                                                            "___lic3gj0",
+                                                                            "f22iagw",
+                                                                            "f1vx9l62",
+                                                                            "f122n59",
+                                                                            "fd7ph1c",
+                                                                            "f1euv43f",
+                                                                            "f15twtuk",
+                                                                            "ffngoj8",
+                                                                            "ffvuocu"
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        },
+                                                        {
+                                                          "r": "group",
+                                                          "c": [
+                                                            "fui-AppLayoutArea",
+                                                            "___18rp110",
+                                                            "f1ewtqcl",
+                                                            "feialds",
+                                                            "f6dzj5z",
+                                                            "f10pi13n",
+                                                            "f1lvyeyc",
+                                                            "fg8on96",
+                                                            "f12yfnp8",
+                                                            "fibhlys",
+                                                            "fav8ueh",
+                                                            "f19l78gq",
+                                                            "f1asspy",
+                                                            "ff8gh7k",
+                                                            "fyb0dc9",
+                                                            "f1760aly",
+                                                            "f1pvy21g",
+                                                            "fb2y73i",
+                                                            "ffoc445",
+                                                            "f4iuumn"
+                                                          ],
+                                                          "k": [
+                                                            {
+                                                              "r": "group",
+                                                              "k": [
+                                                                {
+                                                                  "r": "group",
+                                                                  "c": [
+                                                                    "rrd10u0",
+                                                                    "fui-AriaLive__assertive"
+                                                                  ]
+                                                                },
+                                                                {
+                                                                  "r": "group",
+                                                                  "c": [
+                                                                    "rrd10u0",
+                                                                    "fui-AriaLive__polite"
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        },
+                                                        {
+                                                          "r": "group",
+                                                          "c": [
+                                                            "fui-AppLayoutArea",
+                                                            "___ezfjj20",
+                                                            "f1ewtqcl",
+                                                            "f1immsc2",
+                                                            "f6dzj5z",
+                                                            "f10pi13n",
+                                                            "f1lvyeyc",
+                                                            "fg8on96",
+                                                            "f12yfnp8",
+                                                            "f1x1ewgs",
+                                                            "fav8ueh",
+                                                            "f19l78gq",
+                                                            "f1asspy",
+                                                            "ff8gh7k",
+                                                            "fyb0dc9",
+                                                            "f5r9jcx",
+                                                            "f1pvy21g",
+                                                            "fb2y73i",
+                                                            "ffoc445",
+                                                            "f4iuumn"
+                                                          ],
+                                                          "k": [
+                                                            {
+                                                              "r": "group"
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "i": "ui-paint-timing-container"
+                                            },
+                                            {
+                                              "r": "group"
+                                            },
+                                            {
+                                              "r": "group"
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-Flex",
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___1mxv9le",
+                                                "f22iagw",
+                                                "fly5x3f",
+                                                "f1l02sjl",
+                                                "f19n0e5",
+                                                "f16xq7d1",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "fehpme3",
+                                                "f1lcaruh",
+                                                "f19dog8a",
+                                                "f1bsuimh",
+                                                "f15twtuk"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "i": "‹id›",
+                                              "k": [
+                                                {
+                                                  "r": "group",
+                                                  "i": "‹id›",
+                                                  "c": [
+                                                    "lpc_ip_root_class",
+                                                    "LivePersonaCardScrollBar"
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            },
+                                            {
+                                              "r": "group",
+                                              "c": [
+                                                "fui-FluentProvider",
+                                                "fui-FluentProviderra3",
+                                                "riyx3kq",
+                                                "___f750ey0",
+                                                "f19n0e5",
+                                                "f3rmtva",
+                                                "f1o700av",
+                                                "fk6fouc",
+                                                "fkhj508",
+                                                "figsok6",
+                                                "f8497fr",
+                                                "f1euv43f",
+                                                "f15twtuk",
+                                                "f1vgc2s3",
+                                                "f1e31b4d",
+                                                "fn14dot"
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "r": "pane",
+                                  "c": [
+                                    "EmbeddedBrowserDownloadView"
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "r": "title bar",
+          "i": "TitleBar",
+          "k": [
+            {
+              "r": "menu bar",
+              "t": "‹7›",
+              "i": "SystemMenuBar",
+              "k": [
+                {
+                  "r": "menu item",
+                  "t": "‹7›"
+                }
+              ]
+            },
+            {
+              "r": "button",
+              "t": "‹9›",
+              "i": "Minimize-Restore"
+            },
+            {
+              "r": "button",
+              "t": "‹9›",
+              "i": "Maximize-Restore"
+            },
+            {
+              "r": "button",
+              "t": "‹6›",
+              "i": "Close"
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

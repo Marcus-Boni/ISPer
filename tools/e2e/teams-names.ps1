@@ -83,7 +83,7 @@ Check (Wait-IsperWindow 'settings.html') "Configuracoes abriram"
 $s0 = Invoke-Isper 'get_settings' 'undefined' 'settings.html'
 Check ($s0 -and $s0.teams_speaker_names -eq $false) "a opcao nasce desligada"
 $origLang = $s0.ui_lang
-$label = { EvJson 'settings.html' 'JSON.stringify({ text: document.querySelector("[data-i18n=\"settings.reunioes.teams-names\"]").textContent, req: document.getElementById("teamsnamesreq").textContent, reqHidden: document.getElementById("teamsnamesreq").hidden, errors: window.__isperErrors || [] })' }
+$label = { EvJson 'settings.html' 'JSON.stringify({ text: document.querySelector("[data-i18n=\"settings.reunioes.teams-names\"]").textContent, req: document.getElementById("teamsnamesreq").textContent, reqHidden: document.getElementById("teamsnamesreq").hidden, nameHidden: document.getElementById("teamsmynamebox").hidden, errors: window.__isperErrors || [] })' }
 Invoke-Isper 'set_ui_lang' "{ lang: 'pt-BR' }" 'settings.html' | Out-Null
 Start-Sleep -Milliseconds 800
 $pt = & $label
@@ -99,12 +99,14 @@ Start-Sleep -Milliseconds 800
 Ev 'settings.html' '(() => { const c = document.getElementById("teamsnames"); c.checked = true; c.dispatchEvent(new Event("change")); const s = document.getElementById("source"); s.value = "system"; s.dispatchEvent(new Event("change")); return "ok"; })()' | Out-Null
 $miss = & $label
 Check ($miss -and -not $miss.reqHidden -and $miss.req -like '*Microsoft Teams*') "pre-requisito que falta aparece ('$($miss.req)')"
-Ev 'settings.html' '(() => { const s = document.getElementById("source"); s.value = "teams"; s.dispatchEvent(new Event("change")); document.getElementById("finalpass").checked = true; document.getElementById("save").click(); return "ok"; })()' | Out-Null
+Check ($miss -and -not $miss.nameHidden) "com a opcao ligada, o campo 'Seu nome no Teams' aparece"
+Ev 'settings.html' '(() => { const s = document.getElementById("source"); s.value = "teams"; s.dispatchEvent(new Event("change")); document.getElementById("finalpass").checked = true; document.getElementById("teamsmyname").value = "  Quirino Configurado  "; document.getElementById("save").click(); return "ok"; })()' | Out-Null
 Start-Sleep -Seconds 2
 $ready = & $label
 Check ($ready -and $ready.req -like 'Pronto*') "com tudo certo, a tela diz que esta pronto ('$($ready.req)')"
 $s1 = Invoke-Isper 'get_settings' 'undefined' 'settings.html'
 Check ($s1.teams_speaker_names -eq $true -and $s1.meeting_source -eq 'teams' -and $s1.final_pass -eq $true) "Salvar liga a opcao com 'So o Microsoft Teams'"
+Check ($s1.teams_my_name -eq 'Quirino Configurado') "Salvar guarda o seu nome no Teams, sem os espacos ('$($s1.teams_my_name)')"
 Check ((Get-Content (Get-E2EDataPath 'config.toml') -Raw) -match 'teams_speaker_names = true') "config.toml guarda teams_speaker_names = true"
 Check (@($ready.errors).Count -eq 0) "Configuracoes sem erro de JS $(Format-JsErrors $ready.errors)"
 
@@ -245,7 +247,7 @@ $reqs = Get-LlmRequests
 Check ($reqs.Count -gt 0) "a IA de mentira recebeu $($reqs.Count) pedidos de resumo"
 Check (@($reqs | Where-Object { $_.text -match 'Participante \d' }).Count -gt 0) "o texto do resumo leva os rotulos 'Participante N'"
 Check (@($reqs | Where-Object { $_.text -match 'Zuleika S' }).Count -eq 0) "nenhum texto para a IA tem o nome detectado"
-$logsLeak = @(Get-ChildItem (Get-E2ELogsDir) -File | Where-Object { (Get-Content $_.FullName -Raw -Encoding UTF8) -match 'Zuleika' })
+$logsLeak = @(Get-ChildItem (Get-E2ELogsDir) -File | Where-Object { (Get-Content $_.FullName -Raw -Encoding UTF8) -match 'Zuleika|Quirino' })
 Check ($logsLeak.Count -eq 0) "nenhum log tem o nome ($($logsLeak.Name -join ', '))"
 Invoke-Isper 'open_settings_window' | Out-Null
 Wait-IsperWindow 'settings.html' | Out-Null
@@ -253,7 +255,7 @@ $zip = Invoke-Isper 'export_diagnostics' 'undefined' 'settings.html'
 if ($zip -and -not $zip.__error -and (Test-Path $zip)) {
   $dz = Join-Path $work 'diag'
   Expand-Archive $zip $dz -Force
-  $diagLeak = @(Get-ChildItem $dz -Recurse -File | Where-Object { (Get-Content $_.FullName -Raw -Encoding UTF8 -ErrorAction SilentlyContinue) -match 'Zuleika' })
+  $diagLeak = @(Get-ChildItem $dz -Recurse -File | Where-Object { (Get-Content $_.FullName -Raw -Encoding UTF8 -ErrorAction SilentlyContinue) -match 'Zuleika|Quirino' })
   Check ($diagLeak.Count -eq 0) "o pacote de diagnostico nao tem o nome"
   Remove-Item $zip -Force -ErrorAction SilentlyContinue
 } else {

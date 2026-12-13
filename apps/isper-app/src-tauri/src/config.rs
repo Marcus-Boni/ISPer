@@ -120,6 +120,11 @@ pub struct AppConfig {
     /// da próxima gravação.
     #[serde(default)]
     pub teams_speaker_names: bool,
+    /// O seu nome como o Teams mostra, para os nomes do Teams saberem quem
+    /// é você (o Teams novo não marca "(Você)"). Vazio = o nome da conta do
+    /// Windows.
+    #[serde(default)]
+    pub teams_my_name: String,
     /// Transcrever o que for deixado na pasta `Documentos\ISPer\Importar`
     /// (Fase 9.0). Ligado por padrão: a pasta só existe para isso, e o
     /// arquivo nunca é apagado — muda para `Importados` depois de virar
@@ -242,6 +247,7 @@ impl Default for AppConfig {
             retention_days: 0,
             final_pass: true,
             teams_speaker_names: false,
+            teams_my_name: String::new(),
             import_watch: true,
             phone_sync: false,
             phone_relay: None,

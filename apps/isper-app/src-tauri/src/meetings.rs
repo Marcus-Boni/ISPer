@@ -142,17 +142,19 @@ pub(crate) fn toggle_meeting(app: &AppHandle) -> anyhow::Result<()> {
         .and_then(|engine| meeting::start(engine, opts).map_err(anyhow::Error::from));
     match started {
         Ok(handle) => {
-            let mut payload = json!({"state": "meeting"});
-            if !handle.warnings.is_empty() {
-                payload["message"] = json!(handle.warnings.join(" · "));
-            }
             // Só depois que o áudio abriu: o leitor precisa saber qual Teams
             // está sendo gravado de fato.
+            let mut warnings = handle.warnings.clone();
             let names = crate::teams_names::TeamsNamesSession::start_if_enabled(
                 app,
                 handle.started(),
                 handle.capture_binding(),
+                &mut warnings,
             );
+            let mut payload = json!({"state": "meeting"});
+            if !warnings.is_empty() {
+                payload["message"] = json!(warnings.join(" · "));
+            }
             *state.meeting.lock_or_recover() = Some(ActiveMeeting { handle, names });
             *state.meeting_started.lock_or_recover() = Some(Instant::now());
             set_meeting_text(app, &meeting_item_text(app, true));

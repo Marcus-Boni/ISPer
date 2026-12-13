@@ -54,6 +54,10 @@ pub(crate) struct SettingsDto {
     final_pass: bool,
     /// Nomes da chamada do Teams na Biblioteca (desligado por padrão).
     teams_speaker_names: bool,
+    /// O seu nome no Teams, quando difere do da conta do Windows.
+    teams_my_name: String,
+    /// O nome da conta do Windows (a tela o mostra como sugestão).
+    teams_windows_name: Option<String>,
     /// Transcrever o que cair na pasta Importar (Fase 9.0).
     import_watch: bool,
     /// Aviso de preparo antes das reuniões da agenda (Fase 10.3).
@@ -130,6 +134,9 @@ pub(crate) struct SettingsPatch {
     /// Nomes da chamada do Teams (ausente = mantém).
     #[serde(default)]
     teams_speaker_names: Option<bool>,
+    /// O seu nome no Teams (ausente = mantém).
+    #[serde(default)]
+    teams_my_name: Option<String>,
     /// Vigiar a pasta Importar (ausente = mantém).
     #[serde(default)]
     import_watch: Option<bool>,
@@ -403,6 +410,8 @@ pub(crate) fn get_settings(app: AppHandle) -> Result<SettingsDto, String> {
         retention_days: cfg.retention_days,
         final_pass: cfg.final_pass,
         teams_speaker_names: cfg.teams_speaker_names,
+        teams_my_name: cfg.teams_my_name,
+        teams_windows_name: crate::teams_names::windows_name(),
         import_watch: cfg.import_watch,
         meeting_prep: cfg.meeting_prep,
         meeting_inbox: cfg.meeting_inbox,
@@ -462,6 +471,10 @@ pub(crate) fn apply_settings(app: AppHandle, patch: SettingsPatch) -> Result<Str
         teams_speaker_names: patch
             .teams_speaker_names
             .unwrap_or(previous.teams_speaker_names),
+        teams_my_name: patch
+            .teams_my_name
+            .map(|n| n.trim().to_string())
+            .unwrap_or(previous.teams_my_name),
         import_watch: patch.import_watch.unwrap_or(previous.import_watch),
         meeting_prep: patch.meeting_prep.unwrap_or(previous.meeting_prep),
         meeting_inbox: patch.meeting_inbox.unwrap_or(previous.meeting_inbox),

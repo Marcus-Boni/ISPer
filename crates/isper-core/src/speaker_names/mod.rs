@@ -31,5 +31,5 @@ pub use attribute::{
     Attribution, AttributionReport, Observation, ObservationState, RemoteSegment, Rules, attribute,
     group_of,
 };
-pub use teams::{CallReading, is_call_window, read_call};
+pub use teams::{CallReading, is_call_window, read_call, resolve_me};
 pub use tree::{UiNode, UiWindow};

@@ -2,7 +2,9 @@
 //! Teams (plano, seção 1). Com uma chamada aberta, lê a janela dela como o
 //! leitor do app lê, e mostra a cada leitura o que daria para usar: quantas
 //! linhas o painel Pessoas tem, quantas pessoas o Teams marca falando, se
-//! "(Você)" foi reconhecido — e, com `--names`, os nomes (só no terminal).
+//! você foi reconhecido ("(Você)" ou o nome da conta do Windows, como no
+//! app), quantas linhas dizem o microfone — e, com `--names`, os nomes (só
+//! no terminal).
 //!
 //! Com `--fixture`, grava a última árvore lida **anonimizada** para virar
 //! fixture de teste (`fixtures/teams`): nomes viram "Pessoa A"…, e o resto
@@ -25,7 +27,8 @@ pub(crate) fn run(
     fixture: Option<&Path>,
 ) -> anyhow::Result<()> {
     use isper_core::loopback::find_root_pid;
-    use isper_core::speaker_names::{teams, uia::UiaReader};
+    use isper_core::speaker_names::{resolve_me, teams, uia};
+    use uia::UiaReader;
 
     let root = find_root_pid(&["ms-teams.exe".into(), "teams.exe".into()])
         .context("o Teams não está rodando (ms-teams.exe / teams.exe)")?;
@@ -33,6 +36,7 @@ pub(crate) fn run(
     println!(
         "Teams: PID raiz {root}. Lendo por {seconds} s, a cada {every_ms} ms (Ctrl+C para parar)."
     );
+    let my_names: Vec<String> = uia::windows_display_name().into_iter().collect();
     let started = Instant::now();
     let mut last_said = String::new();
     let mut last_windows = Vec::new();
@@ -42,21 +46,24 @@ pub(crate) fn run(
         let took = t0.elapsed();
         let r = isper_core::speaker_names::read_call(&snap.windows);
         let s = teams::summarize(&snap.windows);
+        let me = resolve_me(&r, &my_names);
         let mut said = format!(
-            "{:?} · janelas {} · elementos {} · painel {} · falando {} · você {}",
+            "{:?} · janelas {} · elementos {} · painel {} (de {}) · microfone {} · falando {} · você {}",
             snap.state,
             s.windows,
             s.nodes,
             s.roster_rows,
+            r.roster_total.map_or("?".into(), |n| n.to_string()),
+            r.mics.iter().filter(|m| m.is_some()).count(),
             s.speaking,
-            if s.me_known { "sim" } else { "não" }
+            if me.is_some() { "sim" } else { "não" }
         );
         if names {
             said.push_str(&format!(
                 " · falando: [{}] · painel: [{}] · você: {}",
                 r.speaking.join(", "),
                 r.participants.join(", "),
-                r.me.as_deref().unwrap_or("?")
+                me.as_deref().unwrap_or("?")
             ));
         }
         // Só as mudanças, com o horário: é o que se compara com as anotações.
