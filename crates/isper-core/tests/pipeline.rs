@@ -224,6 +224,7 @@ fn transcreve_com_beam_search_e_devolve_palavras_com_horario() {
                 lang: "pt",
                 decode: &decode,
                 prompt: None,
+                glossary: None,
             },
         )
         .expect("transcreve");

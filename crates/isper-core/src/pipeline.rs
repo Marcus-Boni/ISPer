@@ -385,6 +385,7 @@ pub fn run_resumable(
                     lang: &cfg.lang,
                     decode: &cfg.decode,
                     prompt: prompt.as_deref(),
+                    glossary: base_prompt.as_deref(),
                 },
             );
             match out {

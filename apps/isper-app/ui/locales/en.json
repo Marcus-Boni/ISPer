@@ -710,6 +710,7 @@
   "overlay.mini": "mini mode",
   "overlay.mini-back": "back to normal size",
   "overlay.moment": "moment marked at {at}",
+  "overlay.paste-blocked": "administrator window: the text is on the clipboard — paste with Ctrl+V",
   "overlay.pasted": "pasted",
   "overlay.polishing": "polishing with AI…",
   "overlay.ready": "ready",

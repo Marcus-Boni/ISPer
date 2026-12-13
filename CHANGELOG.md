@@ -20,6 +20,17 @@ bata com ela.
   dela.
 
 ### Corrigido
+- **O ditado fora do histórico do Win+V.** O texto colado não entra mais no
+  histórico da área de transferência (Win+V) nem na área de transferência na
+  nuvem. Se você copiar outra coisa enquanto o ISPer cola, ele não
+  sobrescreve a sua cópia ao restaurar a anterior.
+- **Ditado numa janela de administrador.** O Windows descarta as teclas que o
+  ISPer manda para um app aberto como administrador. Agora o indicador avisa,
+  o texto fica na área de transferência para você colar com Ctrl+V, e o
+  ditado continua no histórico.
+- **O glossário lido de volta.** No silêncio, o Whisper às vezes devolvia a
+  própria lista do dicionário pessoal ("Vocabulário: …") como se fosse fala.
+  Esse texto agora é descartado no ditado, nas legendas e no passe final.
 - **Nomes do Teams no Teams novo.** O Teams não escreve mais "(Você)" na
   chamada, e por isso uma chamada de dois nunca dava o nome da outra pessoa.
   Agora o ISPer acha você no painel Pessoas pelo seu nome. O painel também é
