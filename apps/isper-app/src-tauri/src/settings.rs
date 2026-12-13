@@ -50,6 +50,8 @@ pub(crate) struct SettingsDto {
     emb_key_present: bool,
     /// Retenção de reuniões e ditados, em dias (0 = para sempre).
     retention_days: u32,
+    /// Silêncio que encerra o ditado mãos-livres, em ms.
+    dictation_pause_ms: u32,
     /// Passe final ligado (refaz a transcrição ao encerrar a reunião).
     final_pass: bool,
     /// Nomes da chamada do Teams na Biblioteca (desligado por padrão).
@@ -128,6 +130,9 @@ pub(crate) struct SettingsPatch {
     emb_base_url: Option<String>,
     #[serde(default)]
     retention_days: Option<u32>,
+    /// Ausente = mantém.
+    #[serde(default)]
+    dictation_pause_ms: Option<u32>,
     /// Avançado — passe final ligado (padrão) ou não.
     #[serde(default)]
     final_pass: Option<bool>,
@@ -172,6 +177,11 @@ pub(crate) struct ModelDto {
 /// Carrega (ou recarrega) o modelo Whisper em background, publicando cada
 /// passo em `EngineStatus`. Sem nenhum modelo instalado, a tela Início (se
 /// aberta) orienta o download; senão, abrem-se as Configurações.
+/// A pausa do mãos-livres que o gravador usa (a config já normalizada).
+pub(crate) fn dictation_pause(cfg: &AppConfig) -> Duration {
+    Duration::from_millis(cfg.dictation_pause_ms.into())
+}
+
 pub(crate) fn load_engine_in_background(app: AppHandle) {
     std::thread::spawn(move || {
         set_engine_status(&app, EngineStatus::Loading);
@@ -408,6 +418,7 @@ pub(crate) fn get_settings(app: AppHandle) -> Result<SettingsDto, String> {
         emb_base_url: emb.base_url,
         emb_key_present,
         retention_days: cfg.retention_days,
+        dictation_pause_ms: cfg.dictation_pause_ms,
         final_pass: cfg.final_pass,
         teams_speaker_names: cfg.teams_speaker_names,
         teams_my_name: cfg.teams_my_name,
@@ -458,6 +469,9 @@ pub(crate) fn apply_settings(app: AppHandle, patch: SettingsPatch) -> Result<Str
         polish_style: patch.polish_style.unwrap_or_default(),
         after_meeting: patch.after_meeting.unwrap_or_default(),
         voice_commands: patch.voice_commands,
+        dictation_pause_ms: patch
+            .dictation_pause_ms
+            .unwrap_or(previous.dictation_pause_ms),
         call_detect: patch.call_detect.unwrap_or_default(),
         live_insights: patch.live_insights,
         insights_interval_min: patch.insights_interval_min.unwrap_or_default(),
@@ -508,6 +522,7 @@ pub(crate) fn apply_settings(app: AppHandle, patch: SettingsPatch) -> Result<Str
     config::save(&cfg).map_err(|e| e.to_string())?;
     *state.config.lock_or_recover() = cfg.clone();
     state.audio.set_device(cfg.input_device.clone());
+    state.audio.set_pause(dictation_pause(&cfg));
 
     // Nomes do Teams desligados: a coleta em andamento para, e o que foi
     // coletado (desta gravação e das que esperam o passe final) não vira

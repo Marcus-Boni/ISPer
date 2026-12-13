@@ -4,7 +4,8 @@
 //! thread. Por isso este módulo sobe uma *thread de áudio* dedicada, dona do
 //! stream, e conversa com o resto do app só por canais:
 //!
-//! - `start()` / `stop()` / `set_vad()` chegam por um canal de comandos;
+//! - `start()` / `stop()` / `set_vad()` / `set_pause()` chegam por um canal
+//!   de comandos;
 //! - gravações concluídas saem como [`RecorderEvent::Finished`] — tanto as
 //!   paradas manualmente quanto as encerradas pelo VAD;
 //! - o nível do microfone (RMS) sai continuamente por um canal de níveis,
@@ -20,8 +21,9 @@ use crossbeam_channel::{Receiver, Sender, bounded, unbounded};
 
 use crate::{RawAudio, Result, audio};
 
-/// Silêncio contínuo (depois de ter ouvido fala) que encerra o mãos-livres.
-const VAD_SILENCE: Duration = Duration::from_millis(1200);
+/// Silêncio contínuo (depois de ter ouvido fala) que encerra o mãos-livres,
+/// até a pessoa escolher outro ([`AudioHandle::set_pause`]).
+pub const DEFAULT_PAUSE: Duration = Duration::from_millis(1200);
 /// Sem NENHUMA fala por esse tempo, o mãos-livres desiste sozinho.
 const VAD_NO_SPEECH_TIMEOUT: Duration = Duration::from_secs(15);
 /// Trava de segurança: nenhuma gravação passa disso.
@@ -31,6 +33,8 @@ enum Command {
     Start,
     Stop,
     SetVad(bool),
+    /// Silêncio que encerra o mãos-livres nas próximas gravações.
+    SetPause(Duration),
     /// Microfone a usar nas próximas gravações (`None` = padrão do sistema).
     SetDevice(Option<String>),
 }
@@ -63,6 +67,12 @@ impl AudioHandle {
     /// Liga/desliga o auto-stop por silêncio (modo mãos-livres).
     pub fn set_vad(&self, on: bool) {
         let _ = self.cmd_tx.send(Command::SetVad(on));
+    }
+
+    /// Quanto silêncio, depois da fala, encerra o mãos-livres. Vale a partir
+    /// do próximo `start()`, como o microfone.
+    pub fn set_pause(&self, pause: Duration) {
+        let _ = self.cmd_tx.send(Command::SetPause(pause));
     }
 
     /// Escolhe o microfone das próximas gravações (`None` = padrão do sistema).
@@ -108,11 +118,14 @@ struct Vad {
     /// Quando a gravação começou (base do timeout sem fala).
     started: Instant,
     last_voice: Instant,
+    /// Silêncio depois da fala que encerra a gravação.
+    pause: Duration,
 }
 
 impl Vad {
-    fn new(started: Instant) -> Self {
+    fn new(started: Instant, pause: Duration) -> Self {
         Self {
+            pause,
             enabled: false,
             noise_floor: 0.0,
             voiced_run: 0,
@@ -149,7 +162,7 @@ impl Vad {
             self.voiced_run = 0;
         }
 
-        (self.heard_speech && now.saturating_duration_since(self.last_voice) >= VAD_SILENCE)
+        (self.heard_speech && now.saturating_duration_since(self.last_voice) >= self.pause)
             || (!self.heard_speech
                 && now.saturating_duration_since(self.started) >= VAD_NO_SPEECH_TIMEOUT)
     }
@@ -189,7 +202,8 @@ fn run(cmd_rx: Receiver<Command>, event_tx: Sender<RecorderEvent>, level_tx: Sen
     let mut sample_rate = 0u32;
     let mut channels = 0u16;
     let mut started = Instant::now();
-    let mut vad = Vad::new(started);
+    let mut pause = DEFAULT_PAUSE;
+    let mut vad = Vad::new(started, pause);
     let mut device: Option<String> = None;
 
     loop {
@@ -209,6 +223,7 @@ fn run(cmd_rx: Receiver<Command>, event_tx: Sender<RecorderEvent>, level_tx: Sen
                         finish(&mut stream, &mut data_rx, &mut samples, sample_rate, channels, &event_tx);
                     }
                     Ok(Command::SetVad(on)) => vad.enabled = on,
+                    Ok(Command::SetPause(p)) => pause = p,
                     Ok(Command::SetDevice(name)) => device = name,
                     Ok(Command::Start) => {} // já gravando — ignora
                     Err(_) => return,        // app encerrou
@@ -250,7 +265,7 @@ fn run(cmd_rx: Receiver<Command>, event_tx: Sender<RecorderEvent>, level_tx: Sen
                             channels = ch;
                             samples.clear();
                             started = Instant::now();
-                            vad = Vad::new(started);
+                            vad = Vad::new(started, pause);
                             stream = Some(s);
                             data_rx = Some(rx);
                         }
@@ -260,6 +275,7 @@ fn run(cmd_rx: Receiver<Command>, event_tx: Sender<RecorderEvent>, level_tx: Sen
                     }
                 }
                 Ok(Command::SetVad(on)) => vad.enabled = on,
+                Ok(Command::SetPause(p)) => pause = p,
                 Ok(Command::Stop) => {} // não estava gravando — ignora
                 Err(_) => return,
             }
@@ -282,8 +298,16 @@ mod tests {
     /// Alimenta o VAD com uma sequência de níveis RMS num relógio sintético e
     /// devolve o índice do bloco em que ele pediu para parar (se pediu).
     fn run_vad(enabled: bool, levels: impl IntoIterator<Item = f32>) -> Option<usize> {
+        run_vad_with(enabled, DEFAULT_PAUSE, levels)
+    }
+
+    fn run_vad_with(
+        enabled: bool,
+        pause: Duration,
+        levels: impl IntoIterator<Item = f32>,
+    ) -> Option<usize> {
         let started = Instant::now();
-        let mut vad = Vad::new(started);
+        let mut vad = Vad::new(started, pause);
         vad.enabled = enabled;
         levels
             .into_iter()
@@ -316,9 +340,10 @@ mod tests {
         }
 
         /// Fala seguida de silêncio: encerra exatamente quando o silêncio
-        /// completa `VAD_SILENCE` depois do último bloco de voz.
+        /// completa a pausa escolhida depois do último bloco de voz.
         #[test]
         fn fala_e_silencio_para_no_fim_do_silencio(
+            pause_ms in prop::sample::select(vec![800u64, 1200, 2000, 3000, 5000]),
             lead in 5usize..100,
             syllables in 1usize..40,
             level in 0.05f32..1.0,
@@ -327,11 +352,12 @@ mod tests {
         ) {
             let levels = std::iter::repeat_n(silence, lead)
                 .chain(speech(syllables, level, dip))
-                .chain(std::iter::repeat_n(silence, frames(5.0)));
-            let stop = run_vad(true, levels);
+                .chain(std::iter::repeat_n(silence, frames(6.0)));
+            let pause = Duration::from_millis(pause_ms);
+            let stop = run_vad_with(true, pause, levels);
             // Último bloco de voz: fim da última sílaba (antes do vale de 20 ms).
             let last_voice = lead + syllables * 10 - 3;
-            prop_assert_eq!(stop, Some(last_voice + frames(VAD_SILENCE.as_secs_f32())));
+            prop_assert_eq!(stop, Some(last_voice + frames(pause.as_secs_f32())));
         }
 
         /// Enquanto a pessoa fala (com as oscilações naturais), o VAD não

@@ -18,6 +18,9 @@ pub const CONFIG_VERSION: u32 = 2;
 /// Opções de retenção, em dias; 0 = guardar para sempre.
 pub(crate) const RETENTION_DAYS: [u32; 5] = [0, 30, 90, 180, 365];
 
+/// Pausas que encerram o ditado mãos-livres, em ms (a tela oferece estas).
+pub(crate) const DICTATION_PAUSES_MS: [u32; 5] = [800, 1200, 2000, 3000, 5000];
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AppConfig {
     /// Atalho preferido (ex.: "ctrl+alt+space"). `None` = automático
@@ -66,6 +69,10 @@ pub struct AppConfig {
     /// Comandos de voz no ditado ("nova linha", "ponto final", "apagar isso"…).
     #[serde(default = "default_true")]
     pub voice_commands: bool,
+    /// Silêncio, depois da fala, que encerra o ditado mãos-livres (toque e
+    /// fale), em ms. Segurar a tecla nunca para sozinho.
+    #[serde(default = "default_dictation_pause")]
+    pub dictation_pause_ms: u32,
     /// Atalho global que marca um momento durante a reunião.
     #[serde(default = "default_mark_shortcut")]
     pub mark_shortcut: Option<String>,
@@ -234,6 +241,7 @@ impl Default for AppConfig {
             polish_style: default_polish_style(),
             after_meeting: default_after_meeting(),
             voice_commands: true,
+            dictation_pause_ms: default_dictation_pause(),
             mark_shortcut: default_mark_shortcut(),
             copilot_shortcut: default_copilot_shortcut(),
             capture_shortcut: default_capture_shortcut(),
@@ -293,6 +301,10 @@ fn default_call_detect() -> String {
 
 fn default_insights_interval() -> u32 {
     5
+}
+
+fn default_dictation_pause() -> u32 {
+    isper_core::recorder::DEFAULT_PAUSE.as_millis() as u32
 }
 
 fn default_copilot_filter() -> String {
@@ -456,6 +468,9 @@ impl AppConfig {
         if !RETENTION_DAYS.contains(&self.retention_days) {
             self.retention_days = 0;
         }
+        if !DICTATION_PAUSES_MS.contains(&self.dictation_pause_ms) {
+            self.dictation_pause_ms = default_dictation_pause();
+        }
         pick(&mut self.theme, &crate::ui::THEMES, "system");
         // `pt-BR` tem caixa própria: compara sem caixa e grava a forma canônica.
         let wanted = self.ui_lang.trim().to_lowercase();
@@ -540,6 +555,7 @@ mod tests {
         assert_eq!(cfg.lang, "en");
         assert_eq!(cfg.call_detect, "notify");
         assert_eq!(cfg.insights_interval_min, 5);
+        assert_eq!(cfg.dictation_pause_ms, 1200, "a pausa de antes da opção");
         assert_eq!(cfg.meeting_shortcut.as_deref(), Some("ctrl+alt+m"));
         assert!(cfg.show_home_on_launch && cfg.voice_commands && cfg.auto_update_check);
         assert_eq!(cfg.config_version, 0, "arquivo sem o campo chega como 0");
@@ -641,6 +657,28 @@ mod tests {
         assert_eq!(cfg.ui_lang, "auto");
         let old: AppConfig = toml::from_str("lang = \"pt\"\n").unwrap();
         assert_eq!(old.ui_lang, "auto", "arquivo antigo segue o Windows");
+    }
+
+    #[test]
+    fn pausa_do_ditado_fora_da_lista_volta_ao_padrao() {
+        // Um config.toml editado à mão não pode pôr o mãos-livres para cortar
+        // no meio da fala (0) nem nunca parar.
+        for wrong in [0, 100, 1500, 60_000] {
+            let mut cfg = AppConfig {
+                dictation_pause_ms: wrong,
+                ..AppConfig::default()
+            };
+            cfg.normalize();
+            assert_eq!(cfg.dictation_pause_ms, 1200, "{wrong}");
+        }
+        for ms in DICTATION_PAUSES_MS {
+            let mut cfg = AppConfig {
+                dictation_pause_ms: ms,
+                ..AppConfig::default()
+            };
+            cfg.normalize();
+            assert_eq!(cfg.dictation_pause_ms, ms);
+        }
     }
 
     #[test]
