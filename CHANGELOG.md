@@ -26,6 +26,12 @@ bata com ela.
   e as repetições de propósito ("sim sim", "já já"). Vale também para o
   ditado do assistente e da captura rápida. No ditado e na captura, o texto
   bruto continua no histórico.
+- **Ditado longo pronto quase na hora.** Enquanto você fala, o ISPer já
+  transcreve o que veio antes de cada pausa, e ao soltar o atalho só falta o
+  último trecho. Na GPU, a espera de um ditado de 1 minuto caiu de ~2 s para
+  ~0,6 s, e a de um de 30 s, de ~1,3 s para ~0,6 s. Ditados de até 10 s não
+  mudam. Cada trecho leva o fim do anterior como contexto, e as hesitações,
+  o dicionário e os comandos de voz valem para o texto inteiro, como antes.
 - **Medir outro motor de transcrição (estudo do Cohere).** O `isper-cli`
   guarda o áudio para um corpus de avaliação (`meeting --keep-audio`,
   `rec --save`), o `bench` escreve as janelas que usou, e o `score

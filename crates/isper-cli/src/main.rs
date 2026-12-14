@@ -23,6 +23,7 @@ use clap::{Parser, Subcommand};
 mod agente;
 mod aprender;
 mod bench;
+mod ditado;
 mod listas;
 mod opttime;
 mod projetos;
@@ -200,6 +201,18 @@ enum Cmd {
     },
     /// Compara dois relatórios de `bench` lado a lado
     Compare { before: PathBuf, after: PathBuf },
+    /// Mede o ditado em pedaços contra o de um passe só: a espera entre
+    /// soltar a tecla e o texto, num arquivo que faz as vezes do microfone
+    Ditado {
+        /// A fala (MP3, M4A, WAV, FLAC, OGG…)
+        audio: PathBuf,
+        /// O texto certo, para comparar a qualidade (WER)
+        #[arg(long)]
+        reference: Option<PathBuf>,
+        /// A partir de quantos segundos o pedaço já pode fechar (padrão: o do app)
+        #[arg(long)]
+        target: Option<f32>,
+    },
     /// Reconstrói a Biblioteca a partir dos Markdowns das reuniões
     ///
     /// O `.md` é o artefato durável: ele é gravado ANTES do banco e sobrevive
@@ -677,6 +690,14 @@ fn main() -> anyhow::Result<()> {
         }
         Cmd::Bench { .. } => run_bench(&cli),
         Cmd::Compare { before, after } => bench::compare(before, after),
+        Cmd::Ditado {
+            audio,
+            reference,
+            target,
+        } => {
+            let engine = WhisperEngine::new(&resolve_model(&cli)?)?;
+            ditado::run(&engine, audio, &cli.lang, reference.as_deref(), *target)
+        }
         Cmd::Import { dir, db, apply } => run_import(dir.as_deref(), db.as_deref(), *apply),
         Cmd::Score {
             reference,

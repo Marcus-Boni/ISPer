@@ -8,6 +8,9 @@
 //!   de comandos;
 //! - gravações concluídas saem como [`RecorderEvent::Finished`] — tanto as
 //!   paradas manualmente quanto as encerradas pelo VAD;
+//! - durante a gravação, cada trecho que termina numa pausa de verdade sai
+//!   como [`RecorderEvent::Piece`], para o ditado ir sendo transcrito enquanto
+//!   a pessoa fala ([`crate::dictation`]);
 //! - o nível do microfone (RMS) sai continuamente por um canal de níveis,
 //!   que a UI usa para desenhar o waveform.
 //!
@@ -19,6 +22,7 @@ use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Sender, bounded, unbounded};
 
+use crate::chunk::DictationCutter;
 use crate::{RawAudio, Result, audio};
 
 /// Silêncio contínuo (depois de ter ouvido fala) que encerra o mãos-livres,
@@ -41,6 +45,16 @@ enum Command {
 
 /// O que a thread de áudio avisa a quem a controla.
 pub enum RecorderEvent {
+    /// Um trecho da gravação em andamento fechou numa pausa. Os trechos vêm
+    /// em ordem e sem buracos: `start` é onde este começa (amostras
+    /// intercaladas desde o início da gravação). Quem não os usa os ignora:
+    /// o [`RecorderEvent::Finished`] traz a gravação inteira de qualquer jeito.
+    Piece {
+        /// Onde o trecho começa na gravação (amostras intercaladas).
+        start: usize,
+        /// O áudio do trecho.
+        audio: RawAudio,
+    },
     /// A gravação terminou (Stop manual, VAD ou trava de tempo) — o áudio
     /// completo vem aqui. Erros de captura também chegam por este evento.
     Finished(Result<RawAudio>),
@@ -202,8 +216,11 @@ fn run(cmd_rx: Receiver<Command>, event_tx: Sender<RecorderEvent>, level_tx: Sen
     let mut sample_rate = 0u32;
     let mut channels = 0u16;
     let mut started = Instant::now();
+    // Quando a tecla pediu a gravação (antes de abrir o microfone).
+    let mut requested = Instant::now();
     let mut pause = DEFAULT_PAUSE;
     let mut vad = Vad::new(started, pause);
+    let mut cutter = DictationCutter::new(1, 1);
     let mut device: Option<String> = None;
 
     loop {
@@ -233,7 +250,24 @@ fn run(cmd_rx: Receiver<Command>, event_tx: Sender<RecorderEvent>, level_tx: Sen
                         / chunk.len().max(1) as f32)
                         .sqrt();
                     let _ = level_tx.try_send(rms);
+                    if samples.is_empty() {
+                        // O que se fala antes disto se perde: é a espera do microfone.
+                        tracing::info!(
+                            ms = requested.elapsed().as_millis() as u64,
+                            "microfone entregou o primeiro áudio"
+                        );
+                    }
                     samples.extend(chunk);
+                    while let Some(piece) = cutter.poll(&samples) {
+                        let _ = event_tx.send(RecorderEvent::Piece {
+                            start: piece.start,
+                            audio: RawAudio {
+                                samples: samples[piece].to_vec(),
+                                sample_rate,
+                                channels,
+                            },
+                        });
+                    }
                     let now = Instant::now();
                     if vad.should_stop(rms, now) || now.duration_since(started) >= MAX_RECORDING {
                         tracing::info!("VAD encerrou a gravação");
@@ -253,6 +287,7 @@ fn run(cmd_rx: Receiver<Command>, event_tx: Sender<RecorderEvent>, level_tx: Sen
             match cmd_rx.recv() {
                 Ok(Command::SetDevice(name)) => device = name,
                 Ok(Command::Start) => {
+                    requested = Instant::now();
                     let (tx, rx) = unbounded();
                     match audio::open_input_stream_on(device.as_deref(), tx) {
                         Ok((s, rate, ch)) => {
@@ -266,6 +301,7 @@ fn run(cmd_rx: Receiver<Command>, event_tx: Sender<RecorderEvent>, level_tx: Sen
                             samples.clear();
                             started = Instant::now();
                             vad = Vad::new(started, pause);
+                            cutter = DictationCutter::new(rate, ch);
                             stream = Some(s);
                             data_rx = Some(rx);
                         }

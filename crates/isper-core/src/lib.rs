@@ -11,6 +11,7 @@
 //! | Etapa | Módulos |
 //! |---|---|
 //! | captura | [`audio`] (microfone, WAV, resample), [`loopback`] (o que sai na caixa de som), [`recorder`] (ditado), [`calls`] (chamada do Teams em andamento) |
+//! | ditado | [`recorder`] (o atalho), [`dictation`] (em pedaços, transcrito enquanto a pessoa fala) |
 //! | nomes da chamada | [`speaker_names`] (a janela do Teams pelo UI Automation, e quem disse cada fala) |
 //! | gravações do celular | [`capture`] (o Ogg/Opus e o manifesto ao lado; recuperação depois de uma queda) |
 //! | arquivos de áudio | [`decode`] (MP3, M4A, WAV, FLAC, OGG, Opus → 16 kHz mono), [`ogg_opus`] (gravar e ler Ogg/Opus, à prova de queda), [`recording`] (data e título pelo nome do arquivo) |
@@ -35,6 +36,7 @@ pub mod capture;
 pub mod chunk;
 pub mod context;
 pub mod decode;
+pub mod dictation;
 pub mod embed;
 pub mod engine;
 pub mod export;
