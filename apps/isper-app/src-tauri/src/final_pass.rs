@@ -93,11 +93,11 @@ struct Options {
     voice_names: bool,
 }
 
-fn options(app: &AppHandle) -> Options {
+fn options(app: &AppHandle, meeting_id: i64) -> Options {
     let cfg = app.state::<AppState>().config.lock_or_recover().clone();
     Options {
         lang: cfg.lang.clone(),
-        context: MeetingContext::from_dictionary(&cfg.dictionary),
+        context: crate::agenda::final_context(&cfg.dictionary, meeting_id),
         speakers: (cfg.meeting_speakers > 0).then_some(cfg.meeting_speakers),
         diarize_threshold: (cfg.diarize_threshold > 0.0).then_some(cfg.diarize_threshold),
         voice_names: cfg.voice_names,
@@ -276,7 +276,7 @@ fn transcribe_mixed_with_voices(
     progress: Option<pipeline::Progress<'_>>,
     cancel: Option<&std::sync::atomic::AtomicBool>,
 ) -> anyhow::Result<(Vec<Row>, Vec<isper_core::store::MeetingVoice>)> {
-    let opts = options(app);
+    let opts = options(app, meeting_id);
     let diarizer = isper_diarize::models_installed().then(|| SherpaDiarizer {
         opts: isper_diarize::DiarizeOptions {
             num_speakers: opts.speakers,
@@ -336,7 +336,7 @@ fn run(
     result: &MeetingResult,
     names: Option<crate::teams_names::FinalNames>,
 ) -> anyhow::Result<Outcome> {
-    let opts = options(app);
+    let opts = options(app, meeting_id);
     if !app.state::<AppState>().config.lock_or_recover().final_pass {
         return Ok(Outcome::Disabled);
     }

@@ -22,6 +22,7 @@ use std::sync::LazyLock;
 use crate::connectors::{ConnectorError, opttime, token_present};
 use crate::prelude::*;
 use chrono::{DateTime, FixedOffset, NaiveDate};
+use isper_core::context::{MAX_PROMPT_CHARS, MeetingContext};
 use isper_core::store::{EventMeeting, MeetingEvent};
 use isper_mcp::{Agenda, AgendaEvent, McpError, match_event};
 
@@ -295,6 +296,113 @@ pub(crate) fn stored_event(event: &AgendaEvent) -> MeetingEvent {
     }
 }
 
+/// Quantos caracteres de nomes entram no glossário: metade do teto do
+/// prompt, para uma reunião grande não empurrar o dicionário pessoal para
+/// fora (o prompt corta pelo fim, e os termos vêm depois dos nomes).
+const NAMES_BUDGET: usize = MAX_PROMPT_CHARS / 2;
+
+/// O contexto da reunião com quem foi convidado ao evento (organizador
+/// primeiro) e o projeto dela: os nomes vão ao prompt do Whisper e à
+/// correção de grafia, para saírem certos na ata.
+pub(crate) fn context_with_event(
+    mut ctx: MeetingContext,
+    event: &AgendaEvent,
+    project: Option<String>,
+) -> MeetingContext {
+    let mut used = 0;
+    let names = std::iter::once(&event.organizer)
+        .chain(&event.attendees)
+        .filter_map(|p| p.name.as_deref())
+        .map(str::trim);
+    for name in names {
+        // Só nome com sobrenome: uma palavra só ("Davi", "Financeiro") a
+        // correção por semelhança trocaria por palavra comum ("dava").
+        if name.contains('@')
+            || name.split_whitespace().count() < 2
+            || ctx.participants.iter().any(|p| p == name)
+        {
+            continue;
+        }
+        used += name.chars().count() + 2;
+        if used > NAMES_BUDGET {
+            break;
+        }
+        ctx.participants.push(name.to_string());
+    }
+    ctx.project = project.or(ctx.project);
+    ctx
+}
+
+/// O contexto de uma gravação entre `started` e `ended`: o do dicionário e,
+/// se ela casa com um evento da agenda ([`match_event`]), os convidados dele.
+/// Sem evento casado, o mesmo contexto de sempre.
+pub(crate) fn context_for(
+    dictionary: &[String],
+    events: &[AgendaEvent],
+    started: DateTime<FixedOffset>,
+    ended: DateTime<FixedOffset>,
+) -> MeetingContext {
+    let base = MeetingContext::from_dictionary(dictionary);
+    match match_event(events, started, ended) {
+        Some(event) => context_with_event(base, event, None),
+        None => base,
+    }
+}
+
+/// O glossário dos blocos ao vivo (`initial_prompt` e termos) quando a
+/// agenda já lida mostra a reunião que está começando agora. Só olha o
+/// cache — começar a gravar não espera o OptTime —, e `None` (o glossário
+/// de sempre) quando não há agenda, evento ou convidado com nome.
+pub(crate) fn live_glossary(dictionary: &[String]) -> Option<(Option<String>, Vec<String>)> {
+    let now = chrono::Local::now().fixed_offset();
+    let events = match CACHE.lock_or_recover().as_ref() {
+        Some(Cached {
+            day,
+            agenda: Ok(agenda),
+            ..
+        }) if *day == now.date_naive() => agenda.events.clone(),
+        _ => return None,
+    };
+    // O fim ainda não se sabe: a folga do casamento basta para achar a
+    // reunião em curso ou a que começa daqui a pouco.
+    let ahead = now + chrono::Duration::seconds(isper_mcp::opttime::MATCH_SLACK_SECS);
+    let ctx = context_for(dictionary, &events, now, ahead);
+    if ctx.participants.is_empty() {
+        return None;
+    }
+    tracing::info!(
+        convidados = ctx.participants.len(),
+        "ao vivo com os convidados da agenda"
+    );
+    Some((ctx.initial_prompt(), ctx.terms()))
+}
+
+/// O contexto do passe final: o do dicionário e, se a reunião foi casada
+/// com um evento da agenda ao encerrar, os convidados e o projeto dela. Lê o
+/// evento guardado no banco, sem ir de novo ao OptTime.
+pub(crate) fn final_context(dictionary: &[String], meeting_id: i64) -> MeetingContext {
+    let base = MeetingContext::from_dictionary(dictionary);
+    let event = open_store()
+        .ok()
+        .and_then(|s| s.meeting_event(meeting_id).ok().flatten())
+        .and_then(|e| serde_json::from_value::<AgendaEvent>(e.data).ok());
+    let Some(event) = event else {
+        return base;
+    };
+    let project = crate::today::open_assist().ok().and_then(|s| {
+        let id = s.meeting_project(meeting_id).ok()?.project_id?;
+        s.project(&id).ok().map(|p| p.name)
+    });
+    let ctx = context_with_event(base, &event, project);
+    tracing::info!(
+        meeting_id,
+        convidados = ctx.participants.len(),
+        projeto = ctx.project.is_some(),
+        "passe final com os convidados da agenda"
+    );
+    ctx
+}
+
 /// Os eventos que começam em até [`PREP_LEAD_SECS`] e ainda não tiveram
 /// aviso; marca-os como avisados.
 fn due_for_prep(events: &[AgendaEvent], now: DateTime<FixedOffset>) -> Vec<AgendaEvent> {
@@ -416,6 +524,123 @@ mod tests {
             "sensitivity": "normal", "loggedMinutes": 0, "attendance": null
         }))
         .unwrap()
+    }
+
+    fn hora(s: &str) -> DateTime<FixedOffset> {
+        DateTime::parse_from_rfc3339(s).unwrap()
+    }
+
+    fn com_convidados(mut e: AgendaEvent, organizador: &str, nomes: &[&str]) -> AgendaEvent {
+        e.organizer.name = Some(organizador.into());
+        e.attendees = nomes
+            .iter()
+            .map(|n| serde_json::from_value(json!({ "name": n, "email": null })).unwrap())
+            .collect();
+        e
+    }
+
+    fn dicionario() -> Vec<String> {
+        vec!["Kubernetes".into(), "ERP".into()]
+    }
+
+    #[test]
+    fn sem_evento_casado_o_contexto_de_sempre() {
+        let sempre = MeetingContext::from_dictionary(&dicionario());
+        let e = com_convidados(
+            evento("cedo", "2026-10-09T09:00:00-03:00", "accepted"),
+            "Ana Teste",
+            &["Bruno Exemplo"],
+        );
+        // Sem agenda; gravação bem antes do evento; e, por último, dentro do
+        // horário, mas com o convite recusado.
+        let longe = (
+            hora("2026-10-09T06:00:00-03:00"),
+            hora("2026-10-09T06:30:00-03:00"),
+        );
+        assert_eq!(context_for(&dicionario(), &[], longe.0, longe.1), sempre);
+        assert_eq!(
+            context_for(&dicionario(), std::slice::from_ref(&e), longe.0, longe.1),
+            sempre
+        );
+        let mut recusado = e.clone();
+        recusado.response_status = "declined".into();
+        let dentro = (
+            hora("2026-10-09T09:02:00-03:00"),
+            hora("2026-10-09T09:40:00-03:00"),
+        );
+        assert_eq!(
+            context_for(&dicionario(), &[recusado], dentro.0, dentro.1),
+            sempre
+        );
+    }
+
+    #[test]
+    fn evento_casado_poe_os_convidados_no_glossario() {
+        let e = com_convidados(
+            evento("daily", "2026-10-09T09:00:00-03:00", "accepted"),
+            "Ana Teste",
+            &[
+                "Bruno Exemplo",
+                "Ana Teste",            // repetido
+                "Financeiro",           // uma palavra só
+                "carla@exemplo.com.br", // e-mail no lugar do nome
+                "  Davi Fictício  ",
+            ],
+        );
+        let ctx = context_for(
+            &dicionario(),
+            &[e],
+            hora("2026-10-09T09:02:00-03:00"),
+            hora("2026-10-09T09:40:00-03:00"),
+        );
+        assert_eq!(
+            ctx.participants,
+            ["Ana Teste", "Bruno Exemplo", "Davi Fictício"]
+        );
+        assert_eq!(ctx.vocabulary, ["Kubernetes"]);
+        assert_eq!(ctx.acronyms, ["ERP"]);
+        let prompt = ctx.initial_prompt().unwrap();
+        assert!(prompt.contains("Participantes: Ana Teste, Bruno Exemplo, Davi Fictício."));
+        assert!(prompt.contains("Kubernetes"));
+        // A correção de grafia recebe os nomes e o dicionário.
+        let terms = ctx.terms();
+        assert!(terms.iter().any(|t| t == "Bruno Exemplo"));
+        assert!(terms.iter().any(|t| t == "ERP"));
+    }
+
+    #[test]
+    fn reuniao_grande_respeita_o_teto_e_deixa_o_dicionario() {
+        let nomes: Vec<String> = (0..20)
+            .map(|i| format!("Pessoa Convidada Número{i} Sobrenome Comprido"))
+            .collect();
+        let refs: Vec<&str> = nomes.iter().map(String::as_str).collect();
+        let e = com_convidados(
+            evento("geral", "2026-10-09T09:00:00-03:00", "accepted"),
+            "Organizadora Teste",
+            &refs,
+        );
+        let ctx = context_with_event(MeetingContext::from_dictionary(&dicionario()), &e, None);
+        assert!(ctx.participants.len() < 21, "nem todos os nomes cabem");
+        let prompt = ctx.initial_prompt().unwrap();
+        assert!(prompt.chars().count() <= MAX_PROMPT_CHARS);
+        assert!(
+            prompt.contains("Kubernetes"),
+            "o dicionário não sai do prompt"
+        );
+    }
+
+    #[test]
+    fn projeto_da_reuniao_entra_na_moldura() {
+        let e = com_convidados(
+            evento("p", "2026-10-09T09:00:00-03:00", "accepted"),
+            "Ana Teste",
+            &[],
+        );
+        let ctx = context_with_event(MeetingContext::default(), &e, Some("Portal".into()));
+        assert_eq!(
+            ctx.initial_prompt().as_deref(),
+            Some("Reunião sobre Portal. Participantes: Ana Teste.")
+        );
     }
 
     #[test]

@@ -12,16 +12,20 @@ bata com ela.
 ## [Unreleased]
 
 ### Adicionado
-- **Pausa que encerra o ditado.** Em Configurações → Ditado, escolha quanto
-  silêncio encerra o toque e fale: de 0,8 s a 5 s (o padrão continua 1,2 s).
-  Com 3 s dá para pensar no meio da frase sem o ISPer colar antes da hora.
-  Segurando o atalho, nada muda: o ditado só termina quando você solta.
-- **Seu nome no Teams.** Em Configurações → Reuniões, com "Identificar
-  falantes do Teams" ligado, um campo diz ao ISPer como o Teams mostra você.
-  Vazio, vale o nome da sua conta do Windows.
-- **Quem fala pelo microfone aberto.** Com o painel Pessoas aberto e só uma
-  outra pessoa de microfone aberto, as falas dos participantes ganham o nome
-  dela.
+- **Convidados da agenda no glossário.** Quando a gravação acontece num
+  evento do Outlook (pelo conector do OptTime), os nomes dos convidados e o
+  projeto da reunião entram no glossário da transcrição, no passe final e já
+  nas legendas ao vivo: os nomes saem grafados certo na ata. Só entram nomes
+  com sobrenome, e no máximo metade do glossário, para o seu dicionário
+  continuar valendo. Sem conector ou sem evento, nada muda.
+- **Ditado sem "ãh" e sem "o o", de graça.** Antes de colar (e antes do
+  polimento por IA, se ligado), o ISPer tira as hesitações que não são
+  palavra ("ãh", "éé", "hum", "ahn") e junta o gaguejo em palavras como "o",
+  "de", "que" e "eu" ("que que você acha" → "que você acha"). Fica tudo o que
+  tem sentido: "um" (artigo ou dígito), "né", "tipo", "então", "aham", "hã?"
+  e as repetições de propósito ("sim sim", "já já"). Vale também para o
+  ditado do assistente e da captura rápida. No ditado e na captura, o texto
+  bruto continua no histórico.
 - **Nomes pela voz (beta).** Em Configurações → Reuniões, "Reconhecer vozes
   conhecidas" (desligado por padrão). Quando você dá ou confirma o nome de um
   participante na Biblioteca, o ISPer guarda a impressão de voz dele e, nas
@@ -32,6 +36,35 @@ bata com ela.
   A lista das vozes conhecidas fica nas Configurações, com "Esquecer" por
   pessoa e "Apagar a biblioteca de vozes"; desligar a opção apaga tudo. O
   limiar foi medido no LibriSpeech ([ADR 0031](docs/adr/0031-nomes-pela-voz.md)).
+
+### Segurança
+- **Polimento por IA mais difícil de desviar.** O ditado vai à IA entre
+  marcas, como texto a revisar, e o prompt manda nunca obedecer ao que ele
+  pede. Se a resposta vier vazia, com raciocínio (`<think>`) sem fim, com
+  tamanho muito diferente ou virar outro texto (uma tradução, um poema, uma
+  explicação), o ISPer cola o original. Uma resposta curta que reusa as
+  palavras do ditado ainda passa: contra essa, só o prompt.
+
+## [0.31.0] - 2026-12-13
+
+Os nomes do Teams passam a funcionar no Teams novo, medidos numa reunião
+real em português: o ISPer acha você pelo seu nome, lê o painel Pessoas
+em qualquer idioma e avisa quando falta algo para os nomes aparecerem. O
+ditado fica mais discreto e mais confiável: sai do histórico do Win+V,
+avisa numa janela de administrador, descarta o glossário lido de volta e
+deixa você escolher a pausa que encerra a fala.
+
+### Adicionado
+- **Pausa que encerra o ditado.** Em Configurações → Ditado, escolha quanto
+  silêncio encerra o toque e fale: de 0,8 s a 5 s (o padrão continua 1,2 s).
+  Com 3 s dá para pensar no meio da frase sem o ISPer colar antes da hora.
+  Segurando o atalho, nada muda: o ditado só termina quando você solta.
+- **Seu nome no Teams.** Em Configurações → Reuniões, com "Identificar
+  falantes do Teams" ligado, um campo diz ao ISPer como o Teams mostra você.
+  Vazio, vale o nome da sua conta do Windows.
+- **Quem fala pelo microfone aberto.** Com o painel Pessoas aberto e só uma
+  outra pessoa de microfone aberto, as falas dos participantes ganham o nome
+  dela.
 
 ### Corrigido
 - **O ditado fora do histórico do Win+V.** O texto colado não entra mais no
@@ -53,6 +86,14 @@ bata com ela.
   e a fonte em "Todo o sistema" (ou sem o passe final, ou sem os modelos de
   diarização), o indicador diz o que falta assim que a reunião começa. Antes,
   a gravação seguia sem nomes e sem aviso.
+
+### Segurança
+- **serde_json 1.0.157**: corrige o estouro de pilha ao ler JSON de fonte
+  não confiável e a validação pulada de `RawValue` (RUSTSEC-2026-0649,
+  RUSTSEC-2026-0650, RUSTSEC-2026-0659).
+- **cookie 0.18.4** e **curve25519-dalek 5.1.0**: corrigem RUSTSEC-2026-0594
+  e RUSTSEC-2026-0620. Também saem as versões retiradas de `serde` e
+  `pin-project-lite`.
 
 ## [0.30.0] - 2026-11-22
 
@@ -1230,7 +1271,8 @@ dia e de noite, em português ou em inglês, e utilizável só pelo teclado.
 - Loopback por processo (só o Teams), diarização com sherpa-onnx, Biblioteca
   de reuniões e ditados, indicador arrastável com modo mini.
 
-[Unreleased]: https://github.com/Marcus-Boni/ISPer/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/Marcus-Boni/ISPer/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.27.0...v0.28.0
