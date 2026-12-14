@@ -11,6 +11,14 @@ bata com ela.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-14
+
+O ditado longo fica pronto quase na hora: o ISPer transcreve enquanto você
+fala, e ao soltar o atalho só falta o último trecho. A ata ganha nomes: os
+convidados da agenda entram no glossário, e, se você ligar, o ISPer sugere o
+nome de quem ele já reconhece pela voz. O ditado sai sem "ãh" e sem gaguejo,
+e o polimento por IA fica mais difícil de desviar.
+
 ### Adicionado
 - **Convidados da agenda no glossário.** Quando a gravação acontece num
   evento do Outlook (pelo conector do OptTime), os nomes dos convidados e o
@@ -1283,7 +1291,8 @@ dia e de noite, em português ou em inglês, e utilizável só pelo teclado.
 - Loopback por processo (só o Teams), diarização com sherpa-onnx, Biblioteca
   de reuniões e ditados, indicador arrastável com modo mini.
 
-[Unreleased]: https://github.com/Marcus-Boni/ISPer/compare/v0.31.0...HEAD
+[Unreleased]: https://github.com/Marcus-Boni/ISPer/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.28.0...v0.29.0
