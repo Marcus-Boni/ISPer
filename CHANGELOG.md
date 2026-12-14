@@ -36,6 +36,12 @@ bata com ela.
   A lista das vozes conhecidas fica nas Configurações, com "Esquecer" por
   pessoa e "Apagar a biblioteca de vozes"; desligar a opção apaga tudo. O
   limiar foi medido no LibriSpeech ([ADR 0031](docs/adr/0031-nomes-pela-voz.md)).
+- **Medir outro motor de transcrição (estudo do Cohere).** O `isper-cli`
+  guarda o áudio para um corpus de avaliação (`meeting --keep-audio`,
+  `rec --save`), o `bench` escreve as janelas que usou, e o `score
+  --glossary` corrige como o passe final e conta os termos certos. O
+  protocolo, com o critério fixado antes de medir, está em
+  `docs/estudos/cohere-e0-protocolo.md`.
 
 ### Segurança
 - **Polimento por IA mais difícil de desviar.** O ditado vai à IA entre
