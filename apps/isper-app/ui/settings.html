@@ -270,6 +270,23 @@
     <input type="text" id="teamsmyname" class="field" spellcheck="false" autocomplete="off" aria-describedby="teamsmynamehint">
     <p class="hint" id="teamsmynamehint" data-i18n="settings.reunioes.teams-my-name-hint">O Teams não marca quem é você na chamada: o ISPer procura o seu nome no painel Pessoas. Vazio, vale o nome da sua conta do Windows; escreva aqui se o Teams mostra você com outro nome.</p>
   </div>
+  <label class="switch mt8"><input type="checkbox" id="voicenames" aria-describedby="voicenameshint voicenamesreq"><span class="track"><span class="thumb"></span></span><span data-i18n="settings.reunioes.voice-names">Reconhecer vozes conhecidas (beta)</span></label>
+  <p class="hint" id="voicenameshint" data-i18n="settings.reunioes.voice-names-hint">Quando você dá ou confirma o nome de um participante na Biblioteca, o ISPer guarda a impressão de voz dele e, nas próximas reuniões, sugere esse nome a quem tiver a mesma voz. A impressão de voz é um dado biométrico de outra pessoa: fica só neste PC e não vai para a nuvem, o celular ou a IA. Use com o conhecimento de quem participa.</p>
+  <p class="hint" id="voicenamesreq" role="status" aria-live="polite" hidden></p>
+  <div class="row" id="voiceoff" hidden>
+    <span class="hint m0 bad" id="voiceofftext" role="alert"></span>
+    <button class="btn btn-sm btn-primary flex-none" id="voiceoffyes" type="button" data-i18n="settings.reunioes.voice-off-yes">Sim, desligar e apagar</button>
+    <button class="btn btn-sm btn-ghost flex-none" id="voiceoffno" type="button" data-i18n="settings.reunioes.voice-off-no">Cancelar</button>
+  </div>
+  <div id="voicebox" hidden>
+    <h3 id="voicelisthead" data-i18n="settings.reunioes.voice-list">Vozes guardadas</h3>
+    <div class="mem-list" id="voicelist" role="list" aria-labelledby="voicelisthead"></div>
+    <p class="hint" id="voiceempty" hidden data-i18n="settings.reunioes.voice-empty">Nenhuma voz guardada ainda. Uma voz entra quando você dá ou confirma o nome de alguém na Biblioteca, numa reunião gravada com esta opção ligada.</p>
+    <div class="row mt8" id="voiceclearrow" hidden>
+      <span class="hint m0" data-i18n="settings.reunioes.voice-clear-hint">Esquecer apaga a impressão; os nomes já dados nas reuniões ficam.</span>
+      <button class="btn btn-sm btn-ghost" id="voiceclear" type="button" data-i18n="settings.reunioes.voice-clear">Apagar a biblioteca de vozes</button>
+    </div>
+  </div>
   <label class="lbl" data-i18n="settings.reunioes.quem-falou-diarizacao">Quem falou o quê (diarização)</label>
   <div class="row">
     <span class="hint m0" id="diarstate">…</span>
@@ -743,6 +760,10 @@
       $('teamsmyname').value = s.teams_my_name || '';
       $('teamsmyname').placeholder = s.teams_windows_name || '';
       teamsNamesReq();
+      voiceSaved = !!s.voice_names;
+      $('voicenames').checked = voiceSaved;
+      $('voiceoff').hidden = true;
+      loadVoices();
       $('importwatch').checked = s.import_watch !== false;
       $('meetinginbox').checked = s.meeting_inbox !== false;
       $('meetingprep').checked = s.meeting_prep !== false;
@@ -860,6 +881,91 @@
   for (const id of ['teamsnames', 'source', 'finalpass']) $(id).addEventListener('change', teamsNamesReq);
   document.addEventListener('isper-i18n', teamsNamesReq);
 
+  // Nomes pela voz (ADR 0031): o que falta, a lista das vozes guardadas e o
+  // aviso de que desligar apaga a biblioteca.
+  let voiceSaved = false;
+  let voices = [];
+  function voiceNamesReq() {
+    const box = $('voicenamesreq');
+    const on = $('voicenames').checked;
+    $('voicebox').hidden = !on;
+    if (!on) { box.hidden = true; return; }
+    const missing = [];
+    if (!$('finalpass').checked) missing.push(t('settings.reunioes.teams-names-need-final'));
+    if (diarReady === false) missing.push(t('settings.reunioes.teams-names-need-diar'));
+    box.textContent = missing.length
+      ? t('settings.reunioes.teams-names-missing', { items: missing.join(' · ') })
+      : t('settings.reunioes.voice-names-ready');
+    box.classList.toggle('text-good', !missing.length);
+    box.hidden = false;
+  }
+  // Dois cliques para apagar: o primeiro pergunta, por 4 s. O nome acessível
+  // troca junto, para o leitor de tela ouvir a pergunta.
+  function twoStep(btn, ask, run) {
+    let armed = null;
+    const label = btn.textContent;
+    const aria = btn.getAttribute('aria-label');
+    const reset = () => {
+      armed = null;
+      btn.textContent = label;
+      if (aria) btn.setAttribute('aria-label', aria);
+    };
+    btn.addEventListener('click', async () => {
+      if (!armed) {
+        btn.textContent = ask;
+        if (aria) btn.setAttribute('aria-label', ask);
+        armed = setTimeout(reset, 4000);
+        return;
+      }
+      clearTimeout(armed); reset();
+      await run();
+    });
+  }
+  function voiceRow(v) {
+    const row = el('div', 'mem');
+    row.setAttribute('role', 'listitem');
+    const main = el('div');
+    main.appendChild(el('div', 'mem-text', v.name));
+    const meta = el('div', 'mem-meta');
+    meta.appendChild(el('span', 'hint m0', t('settings.reunioes.voice-meetings', { n: v.meetings })
+      + (v.last ? ' · ' + t('settings.reunioes.voice-last', { d: String(v.last).split(' ')[0] }) : '')));
+    main.appendChild(meta);
+    const acts = el('div', 'mem-acts');
+    const b = memButton(t('settings.reunioes.voice-forget'), t('settings.reunioes.voice-forget-aria', { name: v.name }), () => {});
+    twoStep(b, t('settings.reunioes.voice-forget-confirm'), async () => {
+      try { await invoke('forget_voice', { name: v.name }); status(t('settings.reunioes.voice-forgotten', { name: v.name }), 'ok'); }
+      catch (e) { status(t('common.error', { e }), 'err'); }
+      loadVoices();
+    });
+    acts.appendChild(b);
+    row.append(main, acts);
+    return row;
+  }
+  async function loadVoices() {
+    try { voices = await invoke('list_known_voices'); } catch (_) { voices = []; }
+    $('voicelist').replaceChildren(...voices.map(voiceRow));
+    $('voiceempty').hidden = voices.length > 0;
+    $('voiceclearrow').hidden = voices.length === 0;
+    voiceNamesReq();
+  }
+  $('voicenames').addEventListener('change', () => {
+    // Desligar apaga a biblioteca: com voz guardada, pergunta antes.
+    const off = voiceSaved && !$('voicenames').checked && voices.length > 0;
+    // Mostra antes de escrever: o alerta só é lido quando muda à vista.
+    $('voiceoff').hidden = !off;
+    $('voiceofftext').textContent = off ? t('settings.reunioes.voice-off-confirm', { n: voices.length }) : '';
+    voiceNamesReq();
+  });
+  $('voiceoffyes').addEventListener('click', () => { $('voiceoff').hidden = true; status(t('settings.reunioes.voice-off-chosen'), 'ok'); });
+  $('voiceoffno').addEventListener('click', () => { $('voicenames').checked = true; $('voiceoff').hidden = true; voiceNamesReq(); $('voicenames').focus(); });
+  twoStep($('voiceclear'), t('settings.reunioes.voice-clear-confirm'), async () => {
+    try { const n = await invoke('clear_voice_library'); status(t('settings.reunioes.voice-cleared', { n }), 'ok'); }
+    catch (e) { status(t('common.error', { e }), 'err'); }
+    loadVoices();
+  });
+  $('finalpass').addEventListener('change', voiceNamesReq);
+  document.addEventListener('isper-i18n', () => { voiceNamesReq(); if (voices.length) loadVoices(); });
+
   async function refreshDiarize() {
     try {
       const ok = await invoke('diarize_status');
@@ -868,6 +974,7 @@
       $('diardl').hidden = ok;
       diarReady = ok;
       teamsNamesReq();
+      voiceNamesReq();
     } catch (_) {}
   }
   $('diardl').addEventListener('click', async () => {
@@ -993,7 +1100,7 @@
   $('provider').addEventListener('change', () => { $('llmbasebox').hidden = $('provider').value !== 'openai'; });
   const SAVED_BY_BUTTON = new Set(['shortcut', 'lang', 'dict', 'source', 'provider', 'model', 'llmbase', 'autostart', 'showhome', 'mic',
     'mshortcut', 'markshortcut', 'copilotshortcut', 'captureshortcut', 'polish', 'pstyle', 'after', 'voicecmd', 'autoupdate', 'retention',
-    'speakers', 'finalpass', 'teamsnames', 'teamsmyname', 'importwatch', 'meetinginbox', 'meetingprep', 'diarthr', 'calldetect', 'insights', 'insint', 'copfilter', 'embprovider',
+    'speakers', 'finalpass', 'teamsnames', 'teamsmyname', 'voicenames', 'importwatch', 'meetinginbox', 'meetingprep', 'diarthr', 'calldetect', 'insights', 'insint', 'copfilter', 'embprovider',
     'embmodel', 'embbase']);
   let isDirty = false;
   function setDirty(on) {
@@ -1046,6 +1153,8 @@
         final_pass: $('finalpass').checked,
         teams_speaker_names: $('teamsnames').checked,
         teams_my_name: $('teamsmyname').value.trim(),
+        // Desligar sem confirmar não vale: fica o salvo.
+        voice_names: $('voiceoff').hidden ? $('voicenames').checked : voiceSaved,
         import_watch: $('importwatch').checked,
         meeting_inbox: $('meetinginbox').checked,
         meeting_prep: $('meetingprep').checked,
@@ -1059,6 +1168,10 @@
         emb_base_url: $('embbase').value || null,
       }});
       $('active').textContent = keyLabel(label);
+      voiceSaved = $('voiceoff').hidden ? $('voicenames').checked : voiceSaved;
+      $('voicenames').checked = voiceSaved;
+      $('voiceoff').hidden = true;
+      loadVoices();
       setDirty(false);
       UI.busy(b, false);
       UI.flash(b, t('common.saved'));

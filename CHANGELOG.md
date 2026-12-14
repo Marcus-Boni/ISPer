@@ -22,6 +22,16 @@ bata com ela.
 - **Quem fala pelo microfone aberto.** Com o painel Pessoas aberto e só uma
   outra pessoa de microfone aberto, as falas dos participantes ganham o nome
   dela.
+- **Nomes pela voz (beta).** Em Configurações → Reuniões, "Reconhecer vozes
+  conhecidas" (desligado por padrão). Quando você dá ou confirma o nome de um
+  participante na Biblioteca, o ISPer guarda a impressão de voz dele e, nas
+  próximas reuniões, sugere esse nome a quem tiver a mesma voz, com
+  sublinhado pontilhado e a dica "Sugerido pela voz". O nome do Teams e o
+  nome dado à mão valem mais. A impressão é dado biométrico de outra pessoa:
+  fica só neste PC, fora dos backups, da sincronia, das exportações e da IA.
+  A lista das vozes conhecidas fica nas Configurações, com "Esquecer" por
+  pessoa e "Apagar a biblioteca de vozes"; desligar a opção apaga tudo. O
+  limiar foi medido no LibriSpeech ([ADR 0031](docs/adr/0031-nomes-pela-voz.md)).
 
 ### Corrigido
 - **O ditado fora do histórico do Win+V.** O texto colado não entra mais no

@@ -59,6 +59,8 @@ pub(crate) fn record_event(kind: &str, ok: bool, secs: Option<f32>, audio_secs: 
 /// qualquer coisa, grava um backup automático do banco (os três últimos
 /// ficam em `Documentos\ISPer\Backups`): o que sair continua recuperável.
 pub(crate) fn retention_sweep(app: &AppHandle) -> anyhow::Result<Option<Purged>> {
+    // As impressões de voz sem nome expiram com ou sem retenção (ADR 0031).
+    crate::voice_names::purge_unnamed(&open_store()?);
     let days = app
         .state::<AppState>()
         .config

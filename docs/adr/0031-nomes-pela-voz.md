@@ -1,6 +1,6 @@
 # 0031 — Nomes pela voz: uma biblioteca de vozes opcional, só neste PC
 
-- **Status:** proposta (aguarda a aprovação do desenho e a medição do limiar)
+- **Status:** aceita (desenho aprovado e limiar medido em 13/12/2026)
 - **Data:** 13/12/2026
 
 ## Contexto
@@ -42,19 +42,19 @@ Quatro riscos moldaram a decisão:
 - **Desligado por padrão**, em Configurações → Reuniões: "Reconhecer vozes
   conhecidas (beta)". O texto da opção diz o que fica guardado, de quem e
   onde: "impressões de voz das pessoas que você nomear, guardadas só neste
-  PC; use com o conhecimento delas". Precisa do passe final e dos modelos de
+  PC; use com o conhecimento delas". Precisa do passe final e da diarização
   diarização (a tela diz o que falta). Não depende da opção do Teams nem da
   fonte do áudio. Vale a partir da próxima gravação
   ([0011](0011-opcional-e-configuracao-nao-feature-flag.md)).
 - **O que fica guardado.** Uma tabela `voices` (schema v12) com
-  `(meeting_id, speaker, print, speech_secs, model, created_at)`: a
+  `(meeting_id, speaker, print, speech_secs, model, created_ts)`: a
   impressão de cada grupo da diarização do canal dos participantes, gravada
   pelo passe final **só com a opção ligada**. Não é áudio: é um vetor de
   números do qual não se reconstrói a fala. Os grupos **ainda sem nome**
   também entram, porque é o único jeito de "confirmar depois" funcionar (o
   risco 3).
   - Não ganham impressão: o canal "Eu" (a sua voz de microfone nunca entra),
-    o grupo com pouca fala (o mínimo sai da medição) e a diarização
+    o grupo com menos de 10 s de fala (o mínimo medido) e a diarização
     implausível (as falas que ficam como "Participantes").
   - `speaker` acompanha o rótulo: `rename_speaker` atualiza as impressões da
     reunião na mesma transação. Uma **voz conhecida** é uma impressão cujo
@@ -66,9 +66,10 @@ Quatro riscos moldaram a decisão:
 - **A sugestão** (função pura `speaker_names::voices::suggest`, com
   impressões injetáveis). No passe final, com a opção ligada, cada grupo é
   comparado com cada nome conhecido: o centroide normalizado das impressões
-  mais recentes daquele nome. O grupo ganha o nome quando, ao mesmo tempo:
-  1. a semelhança passa do limiar L;
-  2. ela supera a do segundo nome mais parecido por uma margem M;
+  mais recentes daquele nome (até 5). O grupo ganha o nome quando, ao mesmo
+  tempo:
+  1. a semelhança passa do limiar L = 0,65;
+  2. ela supera a do segundo nome mais parecido por uma margem M = 0,10;
   3. nenhum outro grupo da reunião reivindica o mesmo nome (nome disputado
      não fica com ninguém, como na 0027);
   4. o grupo não tem nome da chamada do Teams, e esse nome não foi dado pela
@@ -80,8 +81,9 @@ Quatro riscos moldaram a decisão:
   vazia, quer dizer Teams.
 - **Na Biblioteca**, a sugestão aparece como o nome do Teams: com sublinhado
   pontilhado, e só ali. A ata, as exportações, a busca, a IA e a sincronia
-  continuam com "Participante N". A dica diz a fonte ("voz parecida com a de
-  uma pessoa que você nomeou em 2 reuniões" ou "lido da chamada do Teams").
+  continuam com "Participante N". A dica diz a fonte ("Sugerido pela voz:
+  soa como a de alguém que você nomeou Ana em outra reunião" ou "Nome lido da
+  chamada do Teams"), e um nome de cada fonte vira um bloco próprio.
   Clicar confirma, e a confirmação ensina de novo. "Remover nomes
   detectados" tira os dois tipos.
 - **Nas Configurações**, a lista das vozes conhecidas: o nome, em quantas
@@ -89,10 +91,12 @@ Quatro riscos moldaram a decisão:
   biblioteca de vozes" (dois cliques, como "Remover nomes detectados").
   Esquecer uma pessoa apaga as impressões dela em todas as reuniões.
   **Desligar a opção apaga tudo**; antes, a tela diz quantas vozes saem.
-- **Prazo.** A impressão de um grupo que ninguém nomeou sai em 30 dias.
-  Excluir a reunião (passado o Desfazer) apaga as impressões dela.
-- **Apagar de verdade.** As exclusões de impressões rodam com
-  `secure_delete`, seguidas de `wal_checkpoint(TRUNCATE)`. Toda cópia do
+- **Prazo.** A impressão de um grupo que ninguém nomeou sai em 30 dias (na
+  varredura de retenção, que roda ao abrir o app). Excluir a reunião
+  (passado o Desfazer) ou a limpeza por retenção apagam as impressões dela.
+- **Apagar de verdade.** O banco inteiro abre com `secure_delete` (o que sai
+  é sobrescrito no arquivo, não só marcado livre), e as exclusões de
+  impressões terminam com `wal_checkpoint(TRUNCATE)`. Toda cópia do
   banco feita por `VACUUM INTO` sai **sem** as impressões: a de antes de
   migrar, a de segurança da limpeza por retenção e o "Fazer backup".
   Restaurar uma cópia não traz de volta uma voz apagada; o preço é
@@ -107,28 +111,64 @@ Quatro riscos moldaram a decisão:
   disputados e abaixo do limiar. Nenhum nome, e nenhuma semelhança ligada a
   um nome.
 
-## O limiar: como medir
+## O limiar: medido
 
-L, M e o mínimo de fala saem de uma medição com dado público, nunca com voz
-real no repositório. A ferramenta fica no repo
+L, M e o mínimo de fala saíram de uma medição com dado público, nunca com
+voz real no repositório. A ferramenta fica no repo
 (`crates/isper-cli/examples/limiar_vozes.rs`) e roda de novo quando o modelo
-mudar.
+mudar:
+
+```text
+cargo run --release --no-default-features -p isper-cli --example limiar_vozes -- <LibriSpeech/test-clean>
+```
 
 - **Corpus:** LibriSpeech test-clean (OpenSLR 12, CC BY 4.0, 346,7 MB):
   40 vozes, 20 de mulheres e 20 de homens, cada uma lida em vários
   capítulos, gravados em dias diferentes. É inglês lido de audiolivro: não é
   voz de chamada nem português. Fica fora do repositório.
 - **Impressões** como o passe final faz: o mesmo modelo, turnos de 1,5 s ou
-  mais, até 20 s de fala.
-- **Pares:** a mesma voz em capítulos diferentes (a "outra reunião") e vozes
-  diferentes. Cada par é medido limpo e com uma das pontas passada pelo
-  Opus do próprio ISPer a taxa baixa, que aproxima o codec da chamada sem
-  reproduzi-lo. E com 5, 10 e 20 s de fala, para achar o mínimo.
-- **Regra:** L fica acima da pior semelhança entre vozes diferentes, com
-  folga. A tabela diz quanto da mesma voz fica abaixo de L, ou seja, quantas
-  sugestões se perdem. M e o mínimo de fala saem da mesma tabela. Na dúvida,
-  não nomeia.
-- **Depois:** a rodada beta com reuniões reais, lida pelos números do log.
+  mais, com 5, 10 e 20 s de fala por impressão (334 impressões de 86
+  capítulos). Cada condição limpa e passada pelo Opus do próprio ISPer a
+  16 kbps, que aproxima o codec da chamada sem reproduzi-lo.
+- **Pares:** 937 da mesma voz em capítulos diferentes (a "outra reunião") e
+  54.181 de vozes diferentes.
+- **Identificação:** uma biblioteca de 15 vozes (o centroide do primeiro
+  capítulo de cada uma), 85 trechos delas em outros capítulos e 189 trechos
+  de 25 vozes que a biblioteca não conhece.
+
+Com margem 0,10, a fração dos trechos conhecidos que recebe o nome certo e
+quantos dos desconhecidos ganham um nome (errado, por definição):
+
+```text
+                  L = 0,60                 L = 0,65
+                  certo  estranho aceito   certo  estranho aceito
+limpo, 5 s        85,9%   0                62,4%   0
+limpo, 10 s       96,5%   0                87,1%   0
+limpo, 20 s      100,0%   0                98,8%   0
+Opus 16k, 5 s     80,0%   1                55,3%   0
+Opus 16k, 10 s    94,1%   3                90,6%   0
+Opus 16k, 20 s   100,0%   5                97,6%   0
+```
+
+Nenhum trecho conhecido recebeu o nome de outra pessoa conhecida em nenhuma
+combinação: o risco é a voz de fora. Nos pares, a mesma voz tem mediana de
+0,69 a 0,77 com 10 a 20 s, e a pior entre vozes diferentes chega a 0,73
+(Opus, 20 s), mas 99,9% delas ficam abaixo de 0,63.
+
+- **L = 0,65:** nenhuma voz desconhecida ganhou nome em nenhuma condição com
+  10 s ou mais, e o acerto fica entre 87% e 99%. A 0,60 a voz comprimida já
+  aceita estranhos; a 0,70 o acerto cai para 71% a 92%.
+- **M = 0,10:** quase não decide no LibriSpeech, onde as vozes são bem
+  distintas. Fica pela voz parecida de verdade (irmãos, sotaque igual) e
+  custa no máximo um ponto de acerto.
+- **Mínimo de 10 s:** com 5 s o acerto a 0,65 cai para 62% (limpo) e 55%
+  (comprimido).
+
+Os três ficam em `speaker_names::voices` (`THRESHOLD`, `MARGIN`,
+`MIN_SECS`). Para a rodada beta, `ISPER_VOICE_THRESHOLD` e
+`ISPER_VOICE_MARGIN` trocam L e M sem recompilar, e o log do passe final
+("nomes pela voz") mostra quantos grupos foram sugeridos, disputados e
+ficaram abaixo do limiar.
 
 ## Consequências
 
@@ -166,5 +206,7 @@ mudar.
 `crates/isper-core/src/speaker_names/voices.rs` (a sugestão),
 `crates/isper-core/src/store.rs` (schema v12, `voices`,
 `segments.detected_by`, cópias sem impressões),
-`apps/isper-app/src-tauri/src/final_pass.rs`, `library.rs`, `settings.rs`,
-`library.html`, `settings.html` e `crates/isper-cli/examples/limiar_vozes.rs`.
+`apps/isper-app/src-tauri/src/voice_names.rs` (a ponte e os comandos das
+Configurações), `final_pass.rs`, `settings.rs`, `config.rs`, `data.rs` (o
+prazo), `ui/library.html`, `ui/settings.html` e
+`crates/isper-cli/examples/limiar_vozes.rs`.

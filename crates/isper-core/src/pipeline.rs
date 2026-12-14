@@ -30,7 +30,7 @@ use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
-use crate::align::{self, AlignOptions, SpeakerTurn, TaggedWord, Utterance};
+use crate::align::{self, AlignOptions, SpeakerId, SpeakerTurn, TaggedWord, Utterance};
 use crate::context::{MeetingContext, window_prompt};
 use crate::engine::{TranscribeRequest, TranscriptSegment, WhisperEngine, Word};
 use crate::metrics::{
@@ -153,6 +153,27 @@ pub struct DiarizerOutput {
     /// Vazio = resultado confiável. Com avisos, o pipeline mantém os turnos
     /// mas registra tudo no relatório, e quem chama decide se publica.
     pub warnings: Vec<String>,
+    /// A impressão de voz de cada falante de `turns`, quando pedida (a
+    /// biblioteca de vozes, ADR 0031).
+    pub prints: Vec<SpeakerPrint>,
+}
+
+/// A impressão de voz de um falante da diarização (ADR 0031).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpeakerPrint {
+    /// O falante, o mesmo id dos turnos.
+    pub speaker: SpeakerId,
+    /// Segundos de fala que entraram na impressão.
+    pub secs: f32,
+    /// O vetor do modelo de impressão de voz.
+    pub vector: Vec<f32>,
+}
+
+/// O rótulo das falas de um falante da diarização: o id 0 é "Participante 1".
+/// É o mesmo para as falas e para as impressões de voz — uma troca aqui poria
+/// a voz de uma pessoa sob o nome de outra.
+fn participant_label(speaker: SpeakerId) -> String {
+    crate::meeting::Speaker::Participant(speaker + 1).label()
 }
 
 /// O resultado do passe final.
@@ -172,6 +193,8 @@ pub struct FinalTranscript {
     pub normalized_text: String,
     /// Relatório da rodada: parâmetros, tempos por etapa e métricas.
     pub report: PipelineReport,
+    /// As impressões de voz da diarização, quando pedidas.
+    pub prints: Vec<SpeakerPrint>,
 }
 
 impl FinalTranscript {
@@ -195,13 +218,34 @@ impl FinalTranscript {
             .iter()
             .map(|u| {
                 let speaker = match u.speaker.filter(|_| reliable) {
-                    Some(n) => crate::meeting::Speaker::Participant(n + 1).label(),
+                    Some(n) => participant_label(n),
                     None => crate::meeting::Speaker::Others.label(),
                 };
                 (speaker, u.start_secs, u.end_secs, u.text.clone())
             })
             .collect()
     }
+
+    /// As impressões de voz com o rótulo que as falas recebem em
+    /// [`Self::speaker_rows`]. Vazio quando a diarização não é confiável: as
+    /// falas ficam "Participantes", e nenhuma voz é de alguém.
+    pub fn voice_prints(&self) -> Vec<crate::store::MeetingVoice> {
+        labeled_prints(&self.prints, self.speakers_reliable())
+    }
+}
+
+fn labeled_prints(prints: &[SpeakerPrint], reliable: bool) -> Vec<crate::store::MeetingVoice> {
+    if !reliable {
+        return Vec::new();
+    }
+    prints
+        .iter()
+        .map(|p| crate::store::MeetingVoice {
+            speaker: participant_label(p.speaker),
+            secs: p.secs,
+            vector: p.vector.clone(),
+        })
+        .collect()
 }
 
 /// Até onde chegou uma rodada interrompida: `(janelas feitas, janelas)`, lido
@@ -587,6 +631,7 @@ pub fn run_resumable(
         raw_text,
         normalized_text,
         report,
+        prints: diar.map(|d| d.prints).unwrap_or_default(),
     })
 }
 
@@ -760,6 +805,24 @@ mod tests {
             avg_logprob: -0.3,
             words: Vec::new(),
         }
+    }
+
+    #[test]
+    fn impressao_tem_o_rotulo_das_falas_do_mesmo_falante() {
+        let p = SpeakerPrint {
+            speaker: 0,
+            secs: 12.0,
+            vector: vec![1.0, 0.0],
+        };
+        let v = labeled_prints(std::slice::from_ref(&p), true);
+        // o id 0 da diarização é a fala "Participante 1" (speaker_rows)
+        assert_eq!(v[0].speaker, "Participante 1");
+        assert_eq!(v[0].speaker, participant_label(0));
+        assert_eq!((v[0].secs, v[0].vector.as_slice()), (12.0, &[1.0, 0.0][..]));
+        assert!(
+            labeled_prints(&[p], false).is_empty(),
+            "diarização duvidosa: falas \"Participantes\", nenhuma voz guardada"
+        );
     }
 
     #[test]

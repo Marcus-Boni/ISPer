@@ -163,6 +163,10 @@ pub struct DiarizeOptions {
     /// conferência. Não roda com [`Self::num_speakers`]: quem disse quantos
     /// são já decidiu.
     pub same_voice_similarity: f32,
+    /// Devolver a impressão de voz de cada falante final
+    /// ([`DiarizeOutcome::prints`]), também com um falante só. Só a
+    /// biblioteca de vozes (ADR 0031) pede; sem ela, nada a mais é calculado.
+    pub keep_prints: bool,
 }
 
 impl Default for DiarizeOptions {
@@ -180,6 +184,7 @@ impl Default for DiarizeOptions {
             max_plausible_speakers: 12,
             threads: 0,
             same_voice_similarity: DEFAULT_SAME_VOICE,
+            keep_prints: false,
         }
     }
 }
@@ -244,6 +249,18 @@ pub struct DiarizeOutcome {
     pub metrics: DiarizeMetrics,
     /// Motivos pelos quais o resultado é duvidoso (vazio = tudo bem).
     pub warnings: Vec<String>,
+    /// A impressão de voz de cada falante de `turns`, só com
+    /// [`DiarizeOptions::keep_prints`]. Falante com pouca fala fica de fora.
+    pub prints: Vec<GroupPrint>,
+}
+
+/// A impressão de voz de um falante: o vetor do modelo e quantos segundos de
+/// fala entraram nele (até [`VOICE_SECS`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct GroupPrint {
+    pub speaker: u32,
+    pub secs: f32,
+    pub vector: Vec<f32>,
 }
 
 impl DiarizeOutcome {
@@ -380,24 +397,38 @@ pub fn diarize_with_models(
 
     // A conferência com a voz inteira: a mesma pessoa partida em dois grupos
     // vira uma. Se o extrator falhar, fica o resultado do agrupamento.
-    if opts.num_speakers.is_none() && metrics.speakers >= 2 {
-        match voice_similarities(embedding, samples_16k, &turns, threads) {
-            Ok(similarities) => {
-                tracing::info!(pares = ?similarities, "semelhança entre as vozes");
-                if opts.same_voice_similarity > 0.0 {
-                    let mut ids: Vec<u32> = turns.iter().map(|t| t.speaker).collect();
-                    ids.sort_unstable();
-                    ids.dedup();
-                    let into = postprocess::same_voice_groups(
-                        &ids,
-                        &similarities,
-                        opts.same_voice_similarity,
-                    );
-                    if into.iter().any(|(from, to)| from != to) {
-                        turns = postprocess::apply_same_voice(turns, &into, &mut metrics, opts);
+    let conference = opts.num_speakers.is_none() && metrics.speakers >= 2;
+    let mut prints = Vec::new();
+    if conference || (opts.keep_prints && !turns.is_empty()) {
+        match extractor(embedding, threads) {
+            Ok(extractor) => {
+                let mut current = voice_prints(&extractor, samples_16k, &turns);
+                if conference {
+                    let similarities = pairwise(&current);
+                    tracing::info!(pares = ?similarities, "semelhança entre as vozes");
+                    if opts.same_voice_similarity > 0.0 {
+                        let mut ids: Vec<u32> = turns.iter().map(|t| t.speaker).collect();
+                        ids.sort_unstable();
+                        ids.dedup();
+                        let into = postprocess::same_voice_groups(
+                            &ids,
+                            &similarities,
+                            opts.same_voice_similarity,
+                        );
+                        if into.iter().any(|(from, to)| from != to) {
+                            turns = postprocess::apply_same_voice(turns, &into, &mut metrics, opts);
+                            // A impressão tem de ser a do falante publicado,
+                            // não a de um dos grupos que viraram ele.
+                            if opts.keep_prints {
+                                current = voice_prints(&extractor, samples_16k, &turns);
+                            }
+                        }
                     }
+                    metrics.voice_similarities = similarities;
                 }
-                metrics.voice_similarities = similarities;
+                if opts.keep_prints {
+                    prints = current;
+                }
             }
             Err(e) => tracing::warn!("a conferência das vozes falhou ({e}): fica o agrupamento"),
         }
@@ -441,6 +472,7 @@ pub fn diarize_with_models(
         turns,
         metrics,
         warnings,
+        prints,
     })
 }
 
@@ -454,22 +486,50 @@ pub fn voice_similarities(
     turns: &[SpeakerTurn],
     threads: usize,
 ) -> Result<Vec<(u32, u32, f32)>> {
+    Ok(pairwise(&group_prints(
+        embedding,
+        samples_16k,
+        turns,
+        threads,
+    )?))
+}
+
+/// A impressão de voz de cada falante de `turns`, como o passe final a
+/// calcula ([`voice_prints`]). É o que a medição do limiar da biblioteca de
+/// vozes usa (`isper-cli`, exemplo `limiar_vozes`).
+pub fn group_prints(
+    embedding: &Path,
+    samples_16k: &[f32],
+    turns: &[SpeakerTurn],
+    threads: usize,
+) -> Result<Vec<GroupPrint>> {
+    Ok(voice_prints(
+        &extractor(embedding, threads)?,
+        samples_16k,
+        turns,
+    ))
+}
+
+fn extractor(embedding: &Path, threads: usize) -> Result<sherpa_onnx::SpeakerEmbeddingExtractor> {
     let config = sherpa_onnx::SpeakerEmbeddingExtractorConfig {
         model: Some(embedding.to_string_lossy().into_owned()),
         num_threads: threads.max(1) as i32,
         ..Default::default()
     };
-    let extractor = sherpa_onnx::SpeakerEmbeddingExtractor::create(&config).ok_or_else(|| {
+    sherpa_onnx::SpeakerEmbeddingExtractor::create(&config).ok_or_else(|| {
         DiarizeError::Engine("o sherpa-onnx não carregou o modelo de impressão de voz".into())
-    })?;
-    let prints = voice_prints(&extractor, samples_16k, turns);
+    })
+}
+
+/// A semelhança de cada par de impressões.
+fn pairwise(prints: &[GroupPrint]) -> Vec<(u32, u32, f32)> {
     let mut out = Vec::new();
-    for (i, (a, pa)) in prints.iter().enumerate() {
-        for (b, pb) in &prints[i + 1..] {
-            out.push((*a, *b, cosine(pa, pb)));
+    for (i, a) in prints.iter().enumerate() {
+        for b in &prints[i + 1..] {
+            out.push((a.speaker, b.speaker, cosine(&a.vector, &b.vector)));
         }
     }
-    Ok(out)
+    out
 }
 
 /// A impressão de voz de cada falante, com até [`VOICE_SECS`] da fala dele:
@@ -479,7 +539,7 @@ fn voice_prints(
     extractor: &sherpa_onnx::SpeakerEmbeddingExtractor,
     samples_16k: &[f32],
     turns: &[SpeakerTurn],
-) -> Vec<(u32, Vec<f32>)> {
+) -> Vec<GroupPrint> {
     const RATE: f32 = 16_000.0;
     let mut ids: Vec<u32> = turns.iter().map(|t| t.speaker).collect();
     ids.sort_unstable();
@@ -513,8 +573,12 @@ fn voice_prints(
         if !extractor.is_ready(&stream) {
             continue;
         }
-        if let Some(e) = extractor.compute(&stream) {
-            out.push((id, e));
+        if let Some(vector) = extractor.compute(&stream) {
+            out.push(GroupPrint {
+                speaker: id,
+                secs: audio.len() as f32 / RATE,
+                vector,
+            });
         }
     }
     out

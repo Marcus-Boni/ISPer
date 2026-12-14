@@ -427,6 +427,7 @@ mod tests {
                 end_secs: 9.0,
                 text: "Fechamos em quarenta mil.".into(),
                 detected_speaker: None,
+                detected_by: None,
                 clean_text: None,
             }],
             moments: Vec::new(),

@@ -560,6 +560,7 @@ impl Diarizer for MobileDiarizer {
                 warnings: Vec::new(),
             },
             warnings: out.warnings,
+            prints: Vec::new(),
         })
     }
 }

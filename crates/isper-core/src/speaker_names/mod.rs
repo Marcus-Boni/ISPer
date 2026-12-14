@@ -26,6 +26,7 @@ pub mod teams;
 pub mod tree;
 #[cfg(windows)]
 pub mod uia;
+pub mod voices;
 
 pub use attribute::{
     Attribution, AttributionReport, Observation, ObservationState, RemoteSegment, Rules, attribute,

@@ -57,6 +57,7 @@ impl Diarizer for SherpaDiarizer {
                 warnings: Vec::new(),
             },
             warnings: out.warnings,
+            prints: Vec::new(),
         })
     }
 }

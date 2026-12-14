@@ -118,11 +118,50 @@ pub struct StoredSegment {
     /// continuam no rótulo `speaker`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detected_speaker: Option<String>,
+    /// De onde veio `detected_speaker`: `voice` (a biblioteca de vozes, ADR
+    /// 0031) ou vazio (a chamada do Teams). Só na leitura da Biblioteca.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detected_by: Option<String>,
     /// A versão limpa pelo "Otimizar" (Fase 11.3), quando a reunião foi
     /// otimizada: vazia é a fala que era só hesitação. A ata, o resumo e a
     /// busca continuam na original.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clean_text: Option<String>,
+}
+
+/// A impressão de voz de um grupo da reunião (ADR 0031).
+#[derive(Debug, Clone, PartialEq)]
+pub struct MeetingVoice {
+    /// O rótulo das falas do grupo ("Participante N").
+    pub speaker: String,
+    /// Segundos de fala que entraram na impressão.
+    pub secs: f32,
+    /// O vetor do modelo de impressão de voz.
+    pub vector: Vec<f32>,
+}
+
+/// O que o passe final guarda da voz junto com a transcrição (ADR 0031).
+#[derive(Debug, Clone, Copy)]
+pub struct FinalVoices<'a> {
+    /// O modelo que calculou as impressões: só se comparam as do mesmo.
+    pub model: &'a str,
+    /// A impressão de cada grupo que tem fala bastante.
+    pub prints: &'a [MeetingVoice],
+    /// `(rótulo, nome)`: o nome sugerido pela voz a cada grupo.
+    pub suggested: &'a [(String, String)],
+    /// Agora, no relógio de [`parse_local_stamp`].
+    pub now_ts: i64,
+}
+
+/// Uma voz conhecida, como as Configurações a mostram.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct KnownVoiceEntry {
+    /// O nome (a grafia mais recente).
+    pub name: String,
+    /// Em quantas reuniões ele foi nomeado.
+    pub meetings: usize,
+    /// O início da reunião mais recente ("dd/mm/aaaa HH:MM"), quando há.
+    pub last: Option<String>,
 }
 
 /// O que aconteceu ao publicar a transcrição do passe final.
@@ -319,7 +358,7 @@ fn like_pattern(q: &str) -> String {
 /// de versão maior (criado por um ISPer mais novo) é recusado em vez de
 /// alterado às cegas. Bancos anteriores a esta numeração chegam como 0 e
 /// passam pelo passo 1, que é idempotente sobre o que eles já têm.
-pub const SCHEMA_VERSION: i64 = 11;
+pub const SCHEMA_VERSION: i64 = 12;
 
 /// Eventos de métrica mais antigos que isto (90 dias) saem do banco.
 pub const EVENTS_KEEP_SECS: i64 = 90 * 86_400;
@@ -446,6 +485,7 @@ fn migrate(conn: &Connection) -> Result<()> {
             8 => migrate_to_v9(&tx)?,
             9 => migrate_to_v10(&tx)?,
             10 => migrate_to_v11(&tx)?,
+            11 => migrate_to_v12(&tx)?,
             other => {
                 return Err(IsperError::Schema(format!(
                     "sem migração a partir da versão {other}"
@@ -502,17 +542,25 @@ fn backup_before_migration(conn: &Connection, path: &Path) {
     if dest.exists() {
         return;
     }
-    match conn.execute("VACUUM INTO ?1", params![dest.to_string_lossy()]) {
-        Ok(_) => tracing::info!(
+    match conn
+        .execute("VACUUM INTO ?1", params![dest.to_string_lossy()])
+        .map_err(IsperError::from)
+        .and_then(|_| scrub_voices(&dest))
+    {
+        Ok(()) => tracing::info!(
             from = version,
             to = SCHEMA_VERSION,
             path = %dest.display(),
             "cópia do banco antes de migrar o schema"
         ),
-        Err(e) => tracing::warn!(
-            from = version,
-            "não consegui copiar o banco antes de migrar (a migração segue): {e}"
-        ),
+        Err(e) => {
+            // Uma cópia com impressões de voz não pode ficar.
+            let _ = std::fs::remove_file(&dest);
+            tracing::warn!(
+                from = version,
+                "não consegui copiar o banco antes de migrar (a migração segue): {e}"
+            )
+        }
     }
 }
 
@@ -838,6 +886,60 @@ fn migrate_to_v11(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// v12 — a biblioteca de vozes ([ADR 0031]).
+///
+/// - `voices`: a impressão de voz de cada grupo do canal dos participantes,
+///   que o passe final grava só com a opção ligada. `speaker` acompanha o
+///   rótulo das falas; um rótulo que não é genérico ("Participante N") faz
+///   dela uma voz conhecida. `created_ts` no relógio de [`parse_local_stamp`].
+/// - `segments.detected_by`: de onde veio o `detected_speaker` (`voice`;
+///   vazio é a chamada do Teams, como em todo o histórico).
+///
+/// [ADR 0031]: ../../../docs/adr/0031-nomes-pela-voz.md
+fn migrate_to_v12(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS voices (
+            id INTEGER PRIMARY KEY,
+            meeting_id INTEGER NOT NULL,
+            speaker TEXT NOT NULL,
+            print BLOB NOT NULL,
+            speech_secs REAL NOT NULL,
+            model TEXT NOT NULL,
+            created_ts INTEGER NOT NULL
+         );
+         CREATE INDEX IF NOT EXISTS idx_voices_meeting ON voices(meeting_id, speaker);",
+    )?;
+    add_column_if_missing(conn, "segments", "detected_by", "TEXT")?;
+    Ok(())
+}
+
+/// Tira a biblioteca de vozes de uma cópia do banco (ADR 0031): nenhuma cópia
+/// leva impressão de voz, e restaurar uma não traz de volta voz apagada.
+fn scrub_voices(dest: &Path) -> Result<()> {
+    let conn = Connection::open(dest)?;
+    let has: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'voices')",
+        [],
+        |r| r.get(0),
+    )?;
+    if has {
+        conn.execute_batch("DELETE FROM voices; VACUUM;")?;
+    }
+    Ok(())
+}
+
+fn voice_blob(v: &[f32]) -> Vec<u8> {
+    v.iter().flat_map(|x| x.to_le_bytes()).collect()
+}
+
+fn voice_from_blob(b: &[u8]) -> Vec<f32> {
+    b.as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| f32::from_le_bytes(*c))
+        .collect()
+}
+
 fn sync_item_from_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<SyncItem> {
     Ok(SyncItem {
         device_id: r.get(0)?,
@@ -888,6 +990,9 @@ impl MeetingStore {
         let conn = Connection::open(path)?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         let _ = conn.pragma_update(None, "journal_mode", "WAL");
+        // O que sai do banco é zerado no arquivo, e não fica em página livre
+        // — vale para as impressões de voz (ADR 0031).
+        let _ = conn.pragma_update(None, "secure_delete", true);
         backup_before_migration(&conn, path);
         migrate(&conn)?;
         Ok(Self { conn })
@@ -1355,7 +1460,7 @@ impl MeetingStore {
         meeting_id: i64,
         segments: &[(String, f32, f32, String)],
     ) -> Result<usize> {
-        match self.publish_final_segments(meeting_id, segments, &[], None)? {
+        match self.publish_final_segments(meeting_id, segments, &[], None, None)? {
             FinalPublish::Published(n) => Ok(n),
             FinalPublish::Missing => Err(IsperError::Schema(format!(
                 "a reunião {meeting_id} não existe mais — o passe final não foi gravado"
@@ -1384,6 +1489,7 @@ impl MeetingStore {
         segments: &[(String, f32, f32, String)],
         detected: &[Option<String>],
         expected_rev: Option<i64>,
+        voices: Option<&FinalVoices<'_>>,
     ) -> Result<FinalPublish> {
         if segments.is_empty() {
             return Err(IsperError::Schema(
@@ -1419,18 +1525,53 @@ impl MeetingStore {
             "DELETE FROM embeddings WHERE kind = 'meeting' AND ref_id = ?1",
             params![meeting_id],
         )?;
+        // As impressões eram dos rótulos da transcrição que saiu.
+        tx.execute(
+            "DELETE FROM voices WHERE meeting_id = ?1",
+            params![meeting_id],
+        )?;
+        let by_voice: HashMap<&str, &str> = voices
+            .map(|v| {
+                v.suggested
+                    .iter()
+                    .map(|(l, n)| (l.as_str(), n.as_str()))
+                    .collect()
+            })
+            .unwrap_or_default();
         {
             let mut stmt = tx.prepare(
-                "INSERT INTO segments (meeting_id, speaker, start_secs, end_secs, text, detected_speaker)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                "INSERT INTO segments (meeting_id, speaker, start_secs, end_secs, text, detected_speaker, detected_by)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             )?;
             for (i, (speaker, start, end, text)) in segments.iter().enumerate() {
-                let name = detected
+                let teams = detected
                     .get(i)
                     .and_then(|n| n.as_deref())
                     .map(str::trim)
                     .filter(|n| !n.is_empty());
-                stmt.execute(params![meeting_id, speaker, start, end, text, name])?;
+                // O Teams vale mais que a voz.
+                let (name, by) = match (teams, by_voice.get(speaker.as_str())) {
+                    (Some(n), _) => (Some(n), None),
+                    (None, Some(n)) => (Some(*n), Some("voice")),
+                    (None, None) => (None, None),
+                };
+                stmt.execute(params![meeting_id, speaker, start, end, text, name, by])?;
+            }
+        }
+        if let Some(v) = voices {
+            let mut stmt = tx.prepare(
+                "INSERT INTO voices (meeting_id, speaker, print, speech_secs, model, created_ts)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            )?;
+            for p in v.prints {
+                stmt.execute(params![
+                    meeting_id,
+                    p.speaker,
+                    voice_blob(&p.vector),
+                    p.secs,
+                    v.model,
+                    v.now_ts
+                ])?;
             }
         }
         tx.commit()?;
@@ -1507,8 +1648,13 @@ impl MeetingStore {
     pub fn rename_speaker(&self, meeting_id: i64, from: &str, to: &str) -> Result<usize> {
         let tx = self.conn.unchecked_transaction()?;
         let n = tx.execute(
-            "UPDATE segments SET speaker = ?3, detected_speaker = NULL
+            "UPDATE segments SET speaker = ?3, detected_speaker = NULL, detected_by = NULL
              WHERE meeting_id = ?1 AND speaker = ?2",
+            params![meeting_id, from, to.trim()],
+        )?;
+        // A impressão acompanha o rótulo: um nome dado faz dela voz conhecida.
+        tx.execute(
+            "UPDATE voices SET speaker = ?3 WHERE meeting_id = ?1 AND speaker = ?2",
             params![meeting_id, from, to.trim()],
         )?;
         tx.execute(
@@ -1525,7 +1671,7 @@ impl MeetingStore {
     pub fn clear_detected_speakers(&self, meeting_id: i64) -> Result<usize> {
         let tx = self.conn.unchecked_transaction()?;
         let n = tx.execute(
-            "UPDATE segments SET detected_speaker = NULL
+            "UPDATE segments SET detected_speaker = NULL, detected_by = NULL
              WHERE meeting_id = ?1 AND detected_speaker IS NOT NULL",
             params![meeting_id],
         )?;
@@ -1535,6 +1681,146 @@ impl MeetingStore {
         )?;
         tx.commit()?;
         Ok(n)
+    }
+
+    // ------------------------------------------- biblioteca de vozes (0031)
+
+    /// As impressões das vozes conhecidas do `model`, da mais recente para a
+    /// mais antiga: `(nome, vetor)`. Rótulos genéricos ficam de fora.
+    pub fn known_voice_prints(&self, model: &str) -> Result<Vec<(String, Vec<f32>)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT speaker, print FROM voices WHERE model = ?1 ORDER BY created_ts DESC, id DESC",
+        )?;
+        let rows = stmt.query_map(params![model], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (name, blob) = row?;
+            if !crate::speaker_names::voices::is_generic_label(&name) {
+                out.push((name, voice_from_blob(&blob)));
+            }
+        }
+        Ok(out)
+    }
+
+    /// As vozes conhecidas, para as Configurações: uma por nome (sem caixa),
+    /// a de reunião mais recente primeiro.
+    pub fn voice_library(&self) -> Result<Vec<KnownVoiceEntry>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT v.speaker, v.meeting_id, m.started_at FROM voices v
+             LEFT JOIN meetings m ON m.id = v.meeting_id
+             ORDER BY v.created_ts DESC, v.id DESC",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, i64>(1)?,
+                r.get::<_, Option<String>>(2)?,
+            ))
+        })?;
+        let mut order: Vec<String> = Vec::new();
+        let mut by_name: HashMap<String, (KnownVoiceEntry, Vec<i64>)> = HashMap::new();
+        for row in rows {
+            let (name, meeting, started) = row?;
+            let name = name.trim().to_string();
+            if crate::speaker_names::voices::is_generic_label(&name) {
+                continue;
+            }
+            let key = name.to_lowercase();
+            let (entry, meetings) = by_name.entry(key.clone()).or_insert_with(|| {
+                order.push(key);
+                let entry = KnownVoiceEntry {
+                    name,
+                    meetings: 0,
+                    last: started,
+                };
+                (entry, Vec::new())
+            });
+            if !meetings.contains(&meeting) {
+                meetings.push(meeting);
+                entry.meetings += 1;
+            }
+        }
+        Ok(order
+            .into_iter()
+            .filter_map(|k| by_name.remove(&k).map(|(e, _)| e))
+            .collect())
+    }
+
+    /// Esquece uma voz: apaga as impressões com esse nome (sem caixa) em
+    /// todas as reuniões. Devolve quantas saíram.
+    pub fn forget_voice(&self, name: &str) -> Result<usize> {
+        let key = name.trim().to_lowercase();
+        let ids = self.voice_ids(|speaker, _| {
+            !crate::speaker_names::voices::is_generic_label(speaker)
+                && speaker.trim().to_lowercase() == key
+        })?;
+        self.delete_voices(&ids)
+    }
+
+    /// Apaga a biblioteca de vozes inteira. Devolve quantas impressões saíram.
+    pub fn clear_voices(&self) -> Result<usize> {
+        let n = self.conn.execute("DELETE FROM voices", [])?;
+        self.checkpoint();
+        Ok(n)
+    }
+
+    /// Apaga as impressões que ninguém nomeou, gravadas antes de `cutoff_ts`
+    /// (no relógio de [`parse_local_stamp`]). Devolve quantas saíram.
+    pub fn purge_unnamed_voices(&self, cutoff_ts: i64) -> Result<usize> {
+        let ids = self.voice_ids(|speaker, ts| {
+            ts < cutoff_ts && crate::speaker_names::voices::is_generic_label(speaker)
+        })?;
+        self.delete_voices(&ids)
+    }
+
+    fn voice_ids(&self, keep: impl Fn(&str, i64) -> bool) -> Result<Vec<i64>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, speaker, created_ts FROM voices")?;
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, i64>(2)?,
+            ))
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            let (id, speaker, ts) = row?;
+            if keep(&speaker, ts) {
+                out.push(id);
+            }
+        }
+        Ok(out)
+    }
+
+    fn delete_voices(&self, ids: &[i64]) -> Result<usize> {
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        {
+            let mut stmt = tx.prepare("DELETE FROM voices WHERE id = ?1")?;
+            for id in ids {
+                stmt.execute(params![id])?;
+            }
+        }
+        tx.commit()?;
+        self.checkpoint();
+        Ok(ids.len())
+    }
+
+    /// Esvazia o WAL depois de apagar impressões: as páginas antigas não
+    /// ficam no `-wal`. Melhor esforço — um leitor aberto pode adiar.
+    fn checkpoint(&self) {
+        if let Err(e) = self
+            .conn
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+        {
+            tracing::warn!("o checkpoint depois de apagar vozes falhou: {e}");
+        }
     }
 
     /// Remove a reunião do histórico. O arquivo Markdown NÃO é apagado —
@@ -1558,6 +1844,10 @@ impl MeetingStore {
         )?;
         self.conn.execute(
             "DELETE FROM segments WHERE meeting_id = ?1",
+            params![meeting_id],
+        )?;
+        self.conn.execute(
+            "DELETE FROM voices WHERE meeting_id = ?1",
             params![meeting_id],
         )?;
         self.conn
@@ -1634,6 +1924,7 @@ impl MeetingStore {
                 params![m.id],
             )?;
             tx.execute("DELETE FROM segments WHERE meeting_id = ?1", params![m.id])?;
+            tx.execute("DELETE FROM voices WHERE meeting_id = ?1", params![m.id])?;
             tx.execute("DELETE FROM meetings WHERE id = ?1", params![m.id])?;
         }
         tx.execute(
@@ -1677,6 +1968,10 @@ impl MeetingStore {
         }
         self.conn
             .execute("VACUUM INTO ?1", params![dest.to_string_lossy()])?;
+        if let Err(e) = scrub_voices(dest) {
+            let _ = std::fs::remove_file(dest);
+            return Err(e);
+        }
         Ok(())
     }
 
@@ -2043,7 +2338,7 @@ impl MeetingStore {
             .optional()?
             .unwrap_or_default();
         let mut stmt = self.conn.prepare(
-            "SELECT speaker, start_secs, end_secs, text, detected_speaker, clean_text
+            "SELECT speaker, start_secs, end_secs, text, detected_speaker, clean_text, detected_by
              FROM segments WHERE meeting_id = ?1 ORDER BY start_secs, id",
         )?;
         let segments = stmt
@@ -2055,6 +2350,7 @@ impl MeetingStore {
                     text: r.get(3)?,
                     detected_speaker: if with_detected { r.get(4)? } else { None },
                     clean_text: r.get(5)?,
+                    detected_by: if with_detected { r.get(6)? } else { None },
                 })
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -3576,7 +3872,7 @@ Curto.",
             .unwrap();
         assert_eq!(
             store
-                .publish_final_segments(id, &finais(), &nomes(), Some(0))
+                .publish_final_segments(id, &finais(), &nomes(), Some(0), None)
                 .unwrap(),
             FinalPublish::Published(4)
         );
@@ -3594,7 +3890,7 @@ Curto.",
         // Lista de nomes que não bate com as falas é recusada.
         assert!(
             store
-                .publish_final_segments(id, &finais(), &[None], None)
+                .publish_final_segments(id, &finais(), &[None], None, None)
                 .is_err()
         );
     }
@@ -3619,7 +3915,7 @@ Curto.",
         // …e a publicação percebe e não passa por cima.
         assert_eq!(
             passe
-                .publish_final_segments(id, &finais(), &nomes(), Some(rev))
+                .publish_final_segments(id, &finais(), &nomes(), Some(rev), None)
                 .unwrap(),
             FinalPublish::Superseded
         );
@@ -3649,7 +3945,7 @@ Curto.",
         assert_eq!(store.speaker_rev(id).unwrap(), None);
         assert_eq!(
             store
-                .publish_final_segments(id, &finais(), &nomes(), rev)
+                .publish_final_segments(id, &finais(), &nomes(), rev, None)
                 .unwrap(),
             FinalPublish::Missing
         );
@@ -3677,6 +3973,7 @@ Curto.",
                 id,
                 &finais(),
                 &[None, Some("Ana Souza".into()), Some("João".into()), None],
+                None,
                 None,
             )
             .unwrap();
@@ -3719,6 +4016,7 @@ Curto.",
                 &finais(),
                 &[None, Some("Ana Souza".into()), Some("João".into()), None],
                 None,
+                None,
             )
             .unwrap();
         store
@@ -3740,6 +4038,274 @@ Curto.",
         assert_eq!(det.segments[1].text, "Bom dia, pessoal.");
         // De novo: nada a remover, e não é erro.
         assert_eq!(store.clear_detected_speakers(id).unwrap(), 0);
+    }
+
+    // ------------------------------------------- nomes pela voz (v12)
+
+    /// Impressões sintéticas: um eixo por voz. Nenhuma voz de verdade.
+    fn impressao(eixo: usize) -> Vec<f32> {
+        let mut v = vec![0.0; 4];
+        v[eixo] = 1.0;
+        v
+    }
+
+    fn vozes_da_reuniao() -> Vec<MeetingVoice> {
+        vec![
+            MeetingVoice {
+                speaker: "Participante 1".into(),
+                secs: 20.0,
+                vector: impressao(0),
+            },
+            MeetingVoice {
+                speaker: "Participante 2".into(),
+                secs: 15.0,
+                vector: impressao(1),
+            },
+        ]
+    }
+
+    fn publicar_com_vozes(
+        store: &MeetingStore,
+        id: i64,
+        detected: &[Option<String>],
+        suggested: &[(String, String)],
+        now_ts: i64,
+    ) {
+        let prints = vozes_da_reuniao();
+        let voices = FinalVoices {
+            model: "modelo-a",
+            prints: &prints,
+            suggested,
+            now_ts,
+        };
+        assert_eq!(
+            store
+                .publish_final_segments(id, &finais(), detected, None, Some(&voices))
+                .unwrap(),
+            FinalPublish::Published(4)
+        );
+    }
+
+    fn contar_vozes(conn: &Connection) -> i64 {
+        conn.query_row("SELECT COUNT(*) FROM voices", [], |r| r.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn passe_final_guarda_as_vozes_e_o_teams_vale_mais_que_a_voz() {
+        let store = temp_store("vozes-publicar");
+        let id = store
+            .save("Reunião", "19/11/2026 15:00", &sample_result(), None)
+            .unwrap();
+        let sugeridos = [
+            ("Participante 1".to_string(), "Bruno".to_string()),
+            ("Participante 2".to_string(), "Carla".to_string()),
+        ];
+        publicar_com_vozes(&store, id, &nomes(), &sugeridos, 1_000);
+        let det = store.get_meeting_for_library(id).unwrap().unwrap();
+        let trios: Vec<(&str, Option<&str>, Option<&str>)> = det
+            .segments
+            .iter()
+            .map(|s| {
+                (
+                    s.speaker.as_str(),
+                    s.detected_speaker.as_deref(),
+                    s.detected_by.as_deref(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            trios,
+            [
+                ("Eu", None, None),
+                ("Participante 1", Some("Ana Souza"), None),
+                ("Participante 2", Some("Carla"), Some("voice")),
+                ("Participante 1", Some("Ana Souza"), None),
+            ],
+            "o nome do Teams fica; a voz só nomeia quem o Teams não nomeou"
+        );
+        assert_eq!(contar_vozes(&store.conn), 2);
+        // Fora da Biblioteca, nem a sugestão nem a origem dela aparecem.
+        let json = serde_json::to_string(&store.get_meeting(id).unwrap().unwrap()).unwrap();
+        assert!(
+            !json.contains("Carla") && !json.contains("detected_by"),
+            "{json}"
+        );
+        // Rótulo genérico não é voz conhecida.
+        assert!(store.known_voice_prints("modelo-a").unwrap().is_empty());
+        assert!(store.voice_library().unwrap().is_empty());
+        // Publicar de novo troca as impressões, não acumula.
+        publicar_com_vozes(&store, id, &[], &[], 1_001);
+        assert_eq!(contar_vozes(&store.conn), 2);
+        // Sem vozes (opção desligada), as da reunião saem com a transcrição.
+        store.replace_segments(id, &finais()).unwrap();
+        assert_eq!(contar_vozes(&store.conn), 0);
+    }
+
+    #[test]
+    fn nome_dado_a_mao_faz_da_impressao_voz_conhecida_e_esquecer_apaga() {
+        let store = temp_store("vozes-conhecidas");
+        let a = store
+            .save("Primeira", "19/11/2026 15:00", &sample_result(), None)
+            .unwrap();
+        publicar_com_vozes(&store, a, &[], &[], 1_000);
+        store
+            .rename_speaker(a, "Participante 1", " Tatiana ")
+            .unwrap();
+        assert_eq!(
+            store.known_voice_prints("modelo-a").unwrap(),
+            [("Tatiana".to_string(), impressao(0))]
+        );
+        assert!(
+            store.known_voice_prints("modelo-b").unwrap().is_empty(),
+            "só se comparam impressões do mesmo modelo"
+        );
+        // A mesma pessoa em outra reunião, com outra caixa: uma voz só.
+        let b = store
+            .save("Segunda", "26/11/2026 15:00", &sample_result(), None)
+            .unwrap();
+        publicar_com_vozes(&store, b, &[], &[], 2_000);
+        store
+            .rename_speaker(b, "Participante 1", "tatiana")
+            .unwrap();
+        let nomes: Vec<String> = store
+            .known_voice_prints("modelo-a")
+            .unwrap()
+            .into_iter()
+            .map(|(n, _)| n)
+            .collect();
+        assert_eq!(nomes, ["tatiana", "Tatiana"], "a mais recente primeiro");
+        assert_eq!(
+            store.voice_library().unwrap(),
+            [KnownVoiceEntry {
+                name: "tatiana".into(),
+                meetings: 2,
+                last: Some("26/11/2026 15:00".into()),
+            }]
+        );
+        // Esquecer é sem caixa e em todas as reuniões; o resto fica.
+        assert_eq!(store.forget_voice("TATIANA").unwrap(), 2);
+        assert!(store.voice_library().unwrap().is_empty());
+        assert_eq!(contar_vozes(&store.conn), 2, "as sem nome ficaram");
+        assert_eq!(store.forget_voice("Ninguém").unwrap(), 0);
+        assert_eq!(store.clear_voices().unwrap(), 2);
+        assert_eq!(contar_vozes(&store.conn), 0);
+    }
+
+    #[test]
+    fn impressao_sem_nome_sai_no_prazo_e_a_nomeada_fica() {
+        let store = temp_store("vozes-prazo");
+        let a = store
+            .save("Antiga", "19/11/2026 15:00", &sample_result(), None)
+            .unwrap();
+        publicar_com_vozes(&store, a, &[], &[], 1_000);
+        store
+            .rename_speaker(a, "Participante 1", "Tatiana")
+            .unwrap();
+        let b = store
+            .save("Recente", "26/11/2026 15:00", &sample_result(), None)
+            .unwrap();
+        publicar_com_vozes(&store, b, &[], &[], 3_000);
+        assert_eq!(store.purge_unnamed_voices(2_000).unwrap(), 1);
+        assert_eq!(store.voice_library().unwrap().len(), 1, "a nomeada fica");
+        assert_eq!(contar_vozes(&store.conn), 3, "a nomeada e as duas recentes");
+        assert_eq!(store.purge_unnamed_voices(2_000).unwrap(), 0);
+    }
+
+    #[test]
+    fn apagar_a_reuniao_ou_a_retencao_levam_as_vozes_dela() {
+        let store = temp_store("vozes-apagar");
+        let velha = store
+            .save("Velha", "01/06/2026 10:00", &sample_result(), None)
+            .unwrap();
+        let nova = store
+            .save("Nova", "10/09/2026 10:00", &sample_result(), None)
+            .unwrap();
+        let outra = store
+            .save("Outra", "11/09/2026 10:00", &sample_result(), None)
+            .unwrap();
+        for id in [velha, nova, outra] {
+            publicar_com_vozes(&store, id, &[], &[], 1_000);
+            store
+                .rename_speaker(id, "Participante 1", "Tatiana")
+                .unwrap();
+        }
+        assert_eq!(contar_vozes(&store.conn), 6);
+        store.delete_meeting(outra).unwrap();
+        assert_eq!(contar_vozes(&store.conn), 4);
+        let cutoff = parse_local_stamp("01/09/2026 00:00").unwrap();
+        store.purge_older_than(cutoff).unwrap();
+        assert_eq!(contar_vozes(&store.conn), 2, "só as da reunião que ficou");
+        assert_eq!(store.voice_library().unwrap()[0].meetings, 1);
+    }
+
+    #[test]
+    fn nenhuma_copia_do_banco_leva_vozes_e_apagar_sobrescreve() {
+        let path = temp_path("vozes-copias");
+        {
+            let store = MeetingStore::open(&path).unwrap();
+            let secure: i64 = store
+                .conn
+                .pragma_query_value(None, "secure_delete", |r| r.get(0))
+                .unwrap();
+            assert_eq!(secure, 1, "o que se apaga não fica no arquivo");
+            let id = store
+                .save("Reunião", "19/11/2026 15:00", &sample_result(), None)
+                .unwrap();
+            publicar_com_vozes(&store, id, &[], &[], 1_000);
+            // O backup das Configurações.
+            let dest = temp_path("vozes-copias-backup");
+            store.backup_to(&dest).unwrap();
+            let copia = Connection::open(&dest).unwrap();
+            assert_eq!(contar_vozes(&copia), 0);
+            let n: i64 = copia
+                .query_row("SELECT COUNT(*) FROM segments", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(n, 4, "o resto vai junto");
+            assert_eq!(contar_vozes(&store.conn), 2, "o banco não perde nada");
+            // Recua a versão para a próxima abertura migrar.
+            store
+                .conn
+                .execute_batch("PRAGMA user_version = 11;")
+                .unwrap();
+        }
+        // A cópia de antes da migração.
+        let store = MeetingStore::open(&path).unwrap();
+        assert_eq!(store.schema_version().unwrap(), SCHEMA_VERSION);
+        let copia = Connection::open(pre_migration_backup_path(&path, 11)).unwrap();
+        assert_eq!(contar_vozes(&copia), 0);
+        assert_eq!(contar_vozes(&store.conn), 2, "migrar de novo não apaga");
+    }
+
+    #[test]
+    fn banco_da_v11_ganha_a_tabela_de_vozes_e_a_origem_do_nome() {
+        let path = temp_path("v11-para-v12");
+        let id = {
+            let store = MeetingStore::open(&path).unwrap();
+            let id = store
+                .save("Da 0.31", "12/12/2026 09:00", &sample_result(), None)
+                .unwrap();
+            store
+                .publish_final_segments(id, &finais(), &nomes(), None, None)
+                .unwrap();
+            store
+                .conn
+                .execute_batch(
+                    "DROP TABLE voices;
+                     ALTER TABLE segments DROP COLUMN detected_by;
+                     PRAGMA user_version = 11;",
+                )
+                .unwrap();
+            id
+        };
+        let store = MeetingStore::open(&path).unwrap();
+        assert_eq!(store.schema_version().unwrap(), SCHEMA_VERSION);
+        assert_eq!(detectados(&store, id), nomes(), "os nomes do Teams ficam");
+        let det = store.get_meeting_for_library(id).unwrap().unwrap();
+        assert!(det.segments.iter().all(|s| s.detected_by.is_none()));
+        assert_eq!(contar_vozes(&store.conn), 0);
+        publicar_com_vozes(&store, id, &[], &[], 1_000);
+        assert_eq!(contar_vozes(&store.conn), 2);
     }
 }
 

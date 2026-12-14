@@ -132,6 +132,11 @@ pub struct AppConfig {
     /// Windows.
     #[serde(default)]
     pub teams_my_name: String,
+    /// Nomes pela voz na Biblioteca (ADR 0031): o passe final guarda a
+    /// impressão de voz de cada participante e sugere o nome de quem você já
+    /// nomeou. Desligado por padrão; desligar apaga a biblioteca de vozes.
+    #[serde(default)]
+    pub voice_names: bool,
     /// Transcrever o que for deixado na pasta `Documentos\ISPer\Importar`
     /// (Fase 9.0). Ligado por padrão: a pasta só existe para isso, e o
     /// arquivo nunca é apagado — muda para `Importados` depois de virar
@@ -256,6 +261,7 @@ impl Default for AppConfig {
             final_pass: true,
             teams_speaker_names: false,
             teams_my_name: String::new(),
+            voice_names: false,
             import_watch: true,
             phone_sync: false,
             phone_relay: None,
