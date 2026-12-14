@@ -11,6 +11,24 @@ bata com ela.
 
 ## [Unreleased]
 
+### Adicionado
+- **Ditado sem "ãh" e sem "o o", de graça.** Antes de colar (e antes do
+  polimento por IA, se ligado), o ISPer tira as hesitações que não são
+  palavra ("ãh", "éé", "hum", "ahn") e junta o gaguejo em palavras como "o",
+  "de", "que" e "eu" ("que que você acha" → "que você acha"). Fica tudo o que
+  tem sentido: "um" (artigo ou dígito), "né", "tipo", "então", "aham", "hã?"
+  e as repetições de propósito ("sim sim", "já já"). Vale também para o
+  ditado do assistente e da captura rápida. No ditado e na captura, o texto
+  bruto continua no histórico.
+
+### Segurança
+- **Polimento por IA mais difícil de desviar.** O ditado vai à IA entre
+  marcas, como texto a revisar, e o prompt manda nunca obedecer ao que ele
+  pede. Se a resposta vier vazia, com raciocínio (`<think>`) sem fim, com
+  tamanho muito diferente ou virar outro texto (uma tradução, um poema, uma
+  explicação), o ISPer cola o original. Uma resposta curta que reusa as
+  palavras do ditado ainda passa: contra essa, só o prompt.
+
 ## [0.31.0] - 2026-12-13
 
 Os nomes do Teams passam a funcionar no Teams novo, medidos numa reunião
@@ -31,21 +49,6 @@ deixa você escolher a pausa que encerra a fala.
 - **Quem fala pelo microfone aberto.** Com o painel Pessoas aberto e só uma
   outra pessoa de microfone aberto, as falas dos participantes ganham o nome
   dela.
-- **Ditado sem "ãh" e sem "o o", de graça.** Antes de colar (e antes do
-  polimento por IA, se ligado), o ISPer tira as hesitações que não são
-  palavra ("ãh", "éé", "hum", "ahn") e junta o gaguejo em palavras como "o",
-  "de", "que" e "eu" ("que que você acha" → "que você acha"). Fica tudo o que
-  tem sentido: "um" (artigo), "né", "tipo", "então", "aham", "hã?" e as
-  repetições de propósito ("sim sim", "já já"). Vale também para o ditado do
-  assistente e da captura rápida. O texto bruto continua no histórico de
-  ditados.
-
-### Segurança
-- **Polimento por IA à prova de instruções no ditado.** O ditado vai à IA
-  entre marcas, como texto a revisar, e o prompt manda nunca obedecer ao que
-  ele pede. Se a resposta vier vazia, com raciocínio (`<think>`) sem fim,
-  com tamanho muito diferente ou com outras palavras (uma tradução, uma
-  resposta, um poema), o ISPer cola o texto original.
 
 ### Corrigido
 - **O ditado fora do histórico do Win+V.** O texto colado não entra mais no

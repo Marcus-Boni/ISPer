@@ -261,11 +261,13 @@ const STRETCHED: &[&str] = &[
 
 /// Palavras de classe fechada que ninguém repete de propósito: "o o carro",
 /// "que que você acha", "eu eu acho" viram uma só. Fora da lista ("sim sim",
-/// "não não", "já já", "logo logo", "nove nove") a repetição fica.
+/// "não não", "já já", "nove nove") a repetição fica — e também "um"/"uma"
+/// (dígito falado: "um um dois"), "para" (verbo: "para para pensar") e "se"
+/// ("se se confirmar").
 const STUTTER_WORDS: &[&str] = &[
-    "o", "a", "os", "as", "um", "uma", "uns", "umas", "de", "do", "da", "dos", "das", "em", "no",
-    "na", "nos", "nas", "num", "numa", "ao", "à", "pra", "pro", "para", "por", "pelo", "pela",
-    "com", "que", "e", "ou", "mas", "se", "eu", "ele", "ela", "me", "te", "lhe",
+    "o", "a", "os", "as", "uns", "umas", "de", "do", "da", "dos", "das", "em", "no", "na", "nos",
+    "nas", "num", "numa", "ao", "à", "pra", "pro", "por", "pelo", "pela", "com", "que", "e", "ou",
+    "mas", "eu", "ele", "ela", "me", "te", "lhe",
 ];
 
 fn is_filler(word: &str) -> bool {
@@ -303,6 +305,7 @@ fn clean_line(line: &str) -> String {
     // A última palavra mantida: o texto sem pontuação, se abria a frase e
     // onde a pontuação dela começa em `out` (para trocá-la ao juntar o gaguejo).
     let mut prev: Option<(String, bool, usize)> = None;
+    let mut ended_on_filler = false;
     for t in tokenize(line) {
         let raw: String = chars[t.start..t.end].iter().collect();
         let core = raw.trim_matches(is_punct);
@@ -323,8 +326,10 @@ fn clean_line(line: &str) -> String {
                 }
                 prev = None;
             }
+            ended_on_filler = true;
             continue;
         }
+        ended_on_filler = false;
 
         if plain
             && let Some((prev_core, prev_opened, cut)) = &prev
@@ -352,6 +357,12 @@ fn clean_line(line: &str) -> String {
         }
         capital_owed = false;
         prev = plain.then(|| (core.to_string(), opens, out.len() - t.trailing.len()));
+    }
+    // "é isso, hum" → "é isso": a vírgula era da hesitação que saiu.
+    if ended_on_filler {
+        while out.ends_with([',', ';', ':']) {
+            out.pop();
+        }
     }
     out
 }
@@ -802,7 +813,12 @@ mod tests {
             ("Ah, entendi. Aham, pode ser.", ""),
             ("Uhum, combinado.", ""),
             ("Nós nos vemos amanhã.", ""),
+            ("É isso, hum", "É isso"),
+            ("Pode ser, sim, hã…", "Pode ser, sim"),
             ("O ramal é nove nove dois.", ""),
+            ("O ramal é um um dois.", ""),
+            ("Ele para para pensar.", ""),
+            ("Se se confirmar, eu aviso.", ""),
             ("Escreve “o” entre aspas.", ""),
             ("Hum.", ""),
             ("", ""),
