@@ -11,6 +11,14 @@ bata com ela.
 
 ## [Unreleased]
 
+### Adicionado
+- **Convidados da agenda no glossário.** Quando a gravação acontece num
+  evento do Outlook (pelo conector do OptTime), os nomes dos convidados e o
+  projeto da reunião entram no glossário da transcrição, no passe final e já
+  nas legendas ao vivo: os nomes saem grafados certo na ata. Só entram nomes
+  com sobrenome, e no máximo metade do glossário, para o seu dicionário
+  continuar valendo. Sem conector ou sem evento, nada muda.
+
 ## [0.31.0] - 2026-12-13
 
 Os nomes do Teams passam a funcionar no Teams novo, medidos numa reunião
