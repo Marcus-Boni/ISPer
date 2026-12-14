@@ -12,6 +12,12 @@ bata com ela.
 ## [Unreleased]
 
 ### Adicionado
+- **Convidados da agenda no glossário.** Quando a gravação acontece num
+  evento do Outlook (pelo conector do OptTime), os nomes dos convidados e o
+  projeto da reunião entram no glossário da transcrição, no passe final e já
+  nas legendas ao vivo: os nomes saem grafados certo na ata. Só entram nomes
+  com sobrenome, e no máximo metade do glossário, para o seu dicionário
+  continuar valendo. Sem conector ou sem evento, nada muda.
 - **Ditado sem "ãh" e sem "o o", de graça.** Antes de colar (e antes do
   polimento por IA, se ligado), o ISPer tira as hesitações que não são
   palavra ("ãh", "éé", "hum", "ahn") e junta o gaguejo em palavras como "o",
