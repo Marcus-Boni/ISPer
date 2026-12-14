@@ -56,16 +56,34 @@ struct Cli {
 #[derive(Subcommand)]
 enum Cmd {
     /// Grava N segundos do microfone e transcreve
-    Rec { seconds: u64 },
+    Rec {
+        seconds: u64,
+        /// Guarda o áudio em WAV 16 kHz mono (corpus de avaliação); não
+        /// sobrescreve
+        #[arg(long)]
+        save: Option<PathBuf>,
+    },
     /// Transcreve um arquivo de áudio (MP3, M4A, WAV, FLAC, OGG…)
-    File { path: PathBuf },
+    File {
+        path: PathBuf,
+        /// Dicionário pessoal (um termo por linha): vai no prompt como o
+        /// ditado do app manda ("Vocabulário: …")
+        #[arg(long)]
+        glossary: Option<PathBuf>,
+    },
     /// Grava uma reunião (mic = "Eu" + áudio do sistema = "Participantes")
     /// por N segundos, transcreve em blocos e salva Markdown + SQLite
     Meeting {
+        /// Duração máxima; Enter encerra antes
         seconds: u64,
         /// Fonte dos participantes: system · teams · process:<nome.exe>
         #[arg(long, default_value = "system")]
         source: String,
+        /// Guarda o áudio dos dois canais em WAV 16 kHz mono nesta pasta
+        /// (corpus de avaliação). Só com o consentimento de quem está na
+        /// chamada.
+        #[arg(long)]
+        keep_audio: Option<PathBuf>,
     },
     /// Converte um áudio para Ogg/Opus mono, como o gravador do celular grava
     Encode {
@@ -223,6 +241,10 @@ enum Cmd {
         /// Ignorar acentos na comparação
         #[arg(long)]
         strip_accents: bool,
+        /// Glossário (o mesmo do `bench`): corrige a hipótese como o passe
+        /// final corrige e conta quantos termos da referência saíram certos
+        #[arg(long)]
+        glossary: Option<PathBuf>,
     },
     /// Gerencia os modelos Whisper (Fase 3)
     #[command(subcommand)]
@@ -598,7 +620,11 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
     match &cli.cmd {
-        Cmd::Meeting { seconds, source } => run_meeting(&cli, *seconds, source),
+        Cmd::Meeting {
+            seconds,
+            source,
+            keep_audio,
+        } => run_meeting(&cli, *seconds, source, keep_audio.as_deref()),
         Cmd::Encode { audio, saida, kbps } => run_encode(audio, saida, *kbps),
         Cmd::Receber {
             pasta,
@@ -677,7 +703,8 @@ fn main() -> anyhow::Result<()> {
             reference,
             hypothesis,
             strip_accents,
-        } => bench::score(reference, hypothesis, *strip_accents),
+            glossary,
+        } => bench::score(reference, hypothesis, *strip_accents, glossary.as_deref()),
         Cmd::Models(cmd) => run_models(cmd),
         Cmd::Llm(cmd) => run_llm(cmd),
         Cmd::Tarefas(cmd) => run_tarefas(cmd),
@@ -983,11 +1010,18 @@ fn resolve_model(cli: &Cli) -> anyhow::Result<PathBuf> {
 
 fn run_dictation(cli: &Cli) -> anyhow::Result<()> {
     let raw = match &cli.cmd {
-        Cmd::Rec { seconds } => {
+        Cmd::Rec { seconds, save } => {
             println!("== gravando por {seconds}s... fale! ==");
-            audio::record(Duration::from_secs(*seconds)).context("falha ao gravar do microfone")?
+            let raw = audio::record(Duration::from_secs(*seconds))
+                .context("falha ao gravar do microfone")?;
+            if let Some(path) = save {
+                let samples = raw.clone().into_whisper_input()?;
+                write_wav(path, &samples)?;
+                println!("áudio guardado em {}", path.display());
+            }
+            raw
         }
-        Cmd::File { path } => {
+        Cmd::File { path, .. } => {
             // Qualquer formato: o arquivo já sai em 16 kHz mono.
             let decoded = isper_core::decode::decode_to_16k(path, None, None)
                 .with_context(|| format!("falha ao ler {}", path.display()))?;
@@ -1019,7 +1053,23 @@ fn run_dictation(cli: &Cli) -> anyhow::Result<()> {
     println!("carregando modelo {} ...", model.display());
     let engine = WhisperEngine::new(&model)?;
 
-    let t = engine.transcribe(&samples, &cli.lang, None)?;
+    // O mesmo prompt que o ditado do app monta (`Config::initial_prompt`).
+    let prompt = match &cli.cmd {
+        Cmd::File {
+            glossary: Some(g), ..
+        } => {
+            let termos: Vec<String> = std::fs::read_to_string(g)
+                .with_context(|| format!("falha ao ler {}", g.display()))?
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                .map(str::to_string)
+                .collect();
+            (!termos.is_empty()).then(|| format!("Vocabulário: {}.", termos.join(", ")))
+        }
+        _ => None,
+    };
+    let t = engine.transcribe(&samples, &cli.lang, prompt.as_deref())?;
     println!();
     for seg in &t.segments {
         println!(
@@ -1037,7 +1087,47 @@ fn run_dictation(cli: &Cli) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn run_meeting(cli: &Cli, seconds: u64, source: &str) -> anyhow::Result<()> {
+/// WAV 16 kHz mono, 16 bits, sem sobrescrever: o corpus de avaliação é
+/// trabalho de quem gravou e corrigiu.
+fn write_wav(path: &Path, samples: &[f32]) -> anyhow::Result<()> {
+    if path.exists() {
+        anyhow::bail!("{} já existe — escolha outro nome", path.display());
+    }
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)?;
+    }
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: isper_core::WHISPER_SAMPLE_RATE,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut w = hound::WavWriter::create(path, spec)?;
+    for s in samples {
+        w.write_sample((s.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16)?;
+    }
+    w.finalize()?;
+    Ok(())
+}
+
+/// Espera `seconds` ou um Enter, o que vier primeiro.
+fn wait_or_enter(seconds: u64) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut line = String::new();
+        if std::io::stdin().read_line(&mut line).is_ok() {
+            let _ = tx.send(());
+        }
+    });
+    let _ = rx.recv_timeout(Duration::from_secs(seconds));
+}
+
+fn run_meeting(
+    cli: &Cli,
+    seconds: u64,
+    source: &str,
+    keep_audio: Option<&Path>,
+) -> anyhow::Result<()> {
     let model = resolve_model(cli)?;
     println!("carregando modelo {} ...", model.display());
     let engine = Arc::new(WhisperEngine::new(&model)?);
@@ -1061,10 +1151,26 @@ fn run_meeting(cli: &Cli, seconds: u64, source: &str) -> anyhow::Result<()> {
     for w in &handle.warnings {
         println!("aviso: {w}");
     }
-    std::thread::sleep(Duration::from_secs(seconds));
+    println!("(Enter encerra antes do tempo)");
+    wait_or_enter(seconds);
 
     println!("encerrando... transcrevendo blocos restantes");
     let mut result = handle.stop()?;
+    if let Some(dir) = keep_audio {
+        let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S");
+        for (canal, audio) in [
+            ("eu", result.me_audio_f32()),
+            ("participantes", result.others_audio_f32()),
+        ] {
+            let audio = audio.map_err(|e| anyhow::anyhow!("áudio do canal {canal}: {e}"))?;
+            if audio.is_empty() {
+                continue;
+            }
+            let path = dir.join(format!("reuniao-{stamp}-{canal}.wav"));
+            write_wav(&path, &audio)?;
+            println!("áudio de {canal} guardado em {}", path.display());
+        }
+    }
 
     // Fase 4: quem falou o quê (se os modelos de diarização estiverem instalados).
     if isper_diarize::models_installed() && !result.others_audio.is_empty() {
@@ -1487,7 +1593,12 @@ mod tests {
         assert_eq!(cli.lang, "en");
         assert!(cli.model.is_none());
         match &cli.cmd {
-            Cmd::Meeting { seconds, source } => {
+            Cmd::Meeting {
+                seconds,
+                source,
+                keep_audio,
+            } => {
+                assert!(keep_audio.is_none());
                 assert_eq!(*seconds, 30);
                 assert_eq!(source, "teams");
                 assert_eq!(LoopbackSource::parse(source), LoopbackSource::teams());
@@ -1497,7 +1608,27 @@ mod tests {
 
         let cli = Cli::try_parse_from(["isper-cli", "rec", "5"]).unwrap();
         assert_eq!(cli.lang, "pt", "idioma padrão");
-        assert!(matches!(cli.cmd, Cmd::Rec { seconds: 5 }));
+        assert!(matches!(
+            cli.cmd,
+            Cmd::Rec {
+                seconds: 5,
+                save: None
+            }
+        ));
+        let cli = Cli::try_parse_from([
+            "isper-cli",
+            "meeting",
+            "3600",
+            "--source",
+            "teams",
+            "--keep-audio",
+            "corpus",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.cmd,
+            Cmd::Meeting { keep_audio: Some(ref d), .. } if d == Path::new("corpus")
+        ));
 
         let cli = Cli::try_parse_from([
             "isper-cli",
@@ -1529,7 +1660,9 @@ mod tests {
         ])
         .unwrap();
         assert_eq!(cli.model.as_deref(), Some(Path::new("C:/modelos/x.bin")));
-        assert!(matches!(cli.cmd, Cmd::File { ref path } if path == Path::new("fala.wav")));
+        assert!(
+            matches!(cli.cmd, Cmd::File { ref path, glossary: None } if path == Path::new("fala.wav"))
+        );
     }
 
     #[test]
@@ -1562,5 +1695,21 @@ mod tests {
         let cwd = std::env::current_dir().unwrap();
         assert_eq!(dirs.first(), Some(&cwd));
         assert!(dirs.len() <= 4);
+    }
+
+    #[test]
+    fn wav_do_corpus_nao_sobrescreve() {
+        let dir = std::env::temp_dir().join(format!("isper-wav-{}", std::process::id()));
+        let path = dir.join("fala.wav");
+        let _ = std::fs::remove_dir_all(&dir);
+        write_wav(&path, &[0.0, 0.5, -0.5]).unwrap();
+        let r = hound::WavReader::open(&path).unwrap();
+        assert_eq!(
+            (r.spec().sample_rate, r.spec().channels, r.len()),
+            (16_000, 1, 3)
+        );
+        drop(r);
+        assert!(write_wav(&path, &[0.0]).is_err(), "não sobrescreve");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

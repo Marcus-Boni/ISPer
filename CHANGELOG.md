@@ -32,6 +32,12 @@ bata com ela.
   ~0,6 s, e a de um de 30 s, de ~1,3 s para ~0,6 s. Ditados de até 10 s não
   mudam. Cada trecho leva o fim do anterior como contexto, e as hesitações,
   o dicionário e os comandos de voz valem para o texto inteiro, como antes.
+- **Medir outro motor de transcrição (estudo do Cohere).** O `isper-cli`
+  guarda o áudio para um corpus de avaliação (`meeting --keep-audio`,
+  `rec --save`), o `bench` escreve as janelas que usou, e o `score
+  --glossary` corrige como o passe final e conta os termos certos. O
+  protocolo, com o critério fixado antes de medir, está em
+  `docs/estudos/cohere-e0-protocolo.md`.
 
 ### Segurança
 - **Polimento por IA mais difícil de desviar.** O ditado vai à IA entre
