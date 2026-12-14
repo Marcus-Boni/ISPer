@@ -11,6 +11,15 @@ bata com ela.
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-13
+
+Os nomes do Teams passam a funcionar no Teams novo, medidos numa reunião
+real em português: o ISPer acha você pelo seu nome, lê o painel Pessoas
+em qualquer idioma e avisa quando falta algo para os nomes aparecerem. O
+ditado fica mais discreto e mais confiável: sai do histórico do Win+V,
+avisa numa janela de administrador, descarta o glossário lido de volta e
+deixa você escolher a pausa que encerra a fala.
+
 ### Adicionado
 - **Pausa que encerra o ditado.** Em Configurações → Ditado, escolha quanto
   silêncio encerra o toque e fale: de 0,8 s a 5 s (o padrão continua 1,2 s).
@@ -43,6 +52,14 @@ bata com ela.
   e a fonte em "Todo o sistema" (ou sem o passe final, ou sem os modelos de
   diarização), o indicador diz o que falta assim que a reunião começa. Antes,
   a gravação seguia sem nomes e sem aviso.
+
+### Segurança
+- **serde_json 1.0.157**: corrige o estouro de pilha ao ler JSON de fonte
+  não confiável e a validação pulada de `RawValue` (RUSTSEC-2026-0649,
+  RUSTSEC-2026-0650, RUSTSEC-2026-0659).
+- **cookie 0.18.4** e **curve25519-dalek 5.1.0**: corrigem RUSTSEC-2026-0594
+  e RUSTSEC-2026-0620. Também saem as versões retiradas de `serde` e
+  `pin-project-lite`.
 
 ## [0.30.0] - 2026-11-22
 
@@ -1220,7 +1237,8 @@ dia e de noite, em português ou em inglês, e utilizável só pelo teclado.
 - Loopback por processo (só o Teams), diarização com sherpa-onnx, Biblioteca
   de reuniões e ditados, indicador arrastável com modo mini.
 
-[Unreleased]: https://github.com/Marcus-Boni/ISPer/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/Marcus-Boni/ISPer/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.27.0...v0.28.0
