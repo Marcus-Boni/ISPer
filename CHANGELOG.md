@@ -26,6 +26,12 @@ bata com ela.
   e as repetições de propósito ("sim sim", "já já"). Vale também para o
   ditado do assistente e da captura rápida. No ditado e na captura, o texto
   bruto continua no histórico.
+- **Ditado longo pronto quase na hora.** Enquanto você fala, o ISPer já
+  transcreve o que veio antes de cada pausa, e ao soltar o atalho só falta o
+  último trecho. Na GPU, a espera de um ditado de 1 minuto caiu de ~2 s para
+  ~0,6 s, e a de um de 30 s, de ~1,3 s para ~0,6 s. Ditados de até 10 s não
+  mudam. Cada trecho leva o fim do anterior como contexto, e as hesitações,
+  o dicionário e os comandos de voz valem para o texto inteiro, como antes.
 
 ### Segurança
 - **Polimento por IA mais difícil de desviar.** O ditado vai à IA entre
@@ -55,13 +61,6 @@ deixa você escolher a pausa que encerra a fala.
 - **Quem fala pelo microfone aberto.** Com o painel Pessoas aberto e só uma
   outra pessoa de microfone aberto, as falas dos participantes ganham o nome
   dela.
-- **Ditado longo pronto quase na hora.** Enquanto você fala, o ISPer já
-  transcreve o que veio antes de cada pausa. Ao soltar o atalho, só falta o
-  último trecho. Num ditado de 1 minuto, a espera caiu de ~2,8 s para ~1 s
-  na GPU, e de ~2,9 s para ~0,5 s quando o ditado termina numa pausa.
-  Ditados de até 10 s não mudam. Cada trecho leva o fim do anterior como
-  contexto, e o dicionário e os comandos de voz valem para o texto inteiro,
-  como antes.
 
 ### Corrigido
 - **O ditado fora do histórico do Win+V.** O texto colado não entra mais no
