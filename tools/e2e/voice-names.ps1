@@ -173,7 +173,7 @@ for ($i = 0; $i -lt 10; $i++) {
 Check ($v -and @($v.rows).Count -eq 1 -and @($v.rows)[0] -like "*$name*") "[C] a voz aparece na lista das Configuracoes"
 Ev 'settings.html' '(() => { const c = document.getElementById("voicenames"); c.checked = false; c.dispatchEvent(new Event("change")); return "ok"; })()' | Out-Null
 $v = & $view
-Check ($v -and $v.off -and $v.offText -match '1') "[C] desligar com voz guardada pergunta antes ('$($v.offText)')"
+Check ($v -and $v.off -and $v.offText -like 'Desligar apaga*') "[C] desligar com voz guardada pergunta antes ('$($v.offText)')"
 Ev 'settings.html' 'document.getElementById("voiceoffno").click(), "ok"' | Out-Null
 $v = & $view
 Check ($v -and $v.on -and -not $v.off) "[C] Cancelar deixa a opcao ligada"
