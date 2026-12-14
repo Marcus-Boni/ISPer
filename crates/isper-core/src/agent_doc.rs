@@ -227,6 +227,7 @@ mod tests {
             end_secs: at + 3.0,
             text: text.into(),
             detected_speaker: None,
+            detected_by: None,
             clean_text: None,
         }
     }

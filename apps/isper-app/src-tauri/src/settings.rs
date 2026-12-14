@@ -60,6 +60,8 @@ pub(crate) struct SettingsDto {
     teams_my_name: String,
     /// O nome da conta do Windows (a tela o mostra como sugestão).
     teams_windows_name: Option<String>,
+    /// Nomes pela voz (ADR 0031, desligado por padrão).
+    voice_names: bool,
     /// Transcrever o que cair na pasta Importar (Fase 9.0).
     import_watch: bool,
     /// Aviso de preparo antes das reuniões da agenda (Fase 10.3).
@@ -142,6 +144,9 @@ pub(crate) struct SettingsPatch {
     /// O seu nome no Teams (ausente = mantém).
     #[serde(default)]
     teams_my_name: Option<String>,
+    /// Nomes pela voz (ausente = mantém).
+    #[serde(default)]
+    voice_names: Option<bool>,
     /// Vigiar a pasta Importar (ausente = mantém).
     #[serde(default)]
     import_watch: Option<bool>,
@@ -423,6 +428,7 @@ pub(crate) fn get_settings(app: AppHandle) -> Result<SettingsDto, String> {
         teams_speaker_names: cfg.teams_speaker_names,
         teams_my_name: cfg.teams_my_name,
         teams_windows_name: crate::teams_names::windows_name(),
+        voice_names: cfg.voice_names,
         import_watch: cfg.import_watch,
         meeting_prep: cfg.meeting_prep,
         meeting_inbox: cfg.meeting_inbox,
@@ -489,6 +495,7 @@ pub(crate) fn apply_settings(app: AppHandle, patch: SettingsPatch) -> Result<Str
             .teams_my_name
             .map(|n| n.trim().to_string())
             .unwrap_or(previous.teams_my_name),
+        voice_names: patch.voice_names.unwrap_or(previous.voice_names),
         import_watch: patch.import_watch.unwrap_or(previous.import_watch),
         meeting_prep: patch.meeting_prep.unwrap_or(previous.meeting_prep),
         meeting_inbox: patch.meeting_inbox.unwrap_or(previous.meeting_inbox),
@@ -529,6 +536,11 @@ pub(crate) fn apply_settings(app: AppHandle, patch: SettingsPatch) -> Result<Str
     // nome — mesmo que a opção volte a ser ligada antes de o passe acabar.
     if previous.teams_speaker_names && !cfg.teams_speaker_names {
         crate::teams_names::revoke();
+    }
+
+    // Nomes pela voz desligados: a biblioteca de vozes sai inteira (ADR 0031).
+    if previous.voice_names && !cfg.voice_names {
+        crate::voice_names::forget_all();
     }
 
     // Prazo de retenção novo (ou mais curto): aplica agora, em segundo plano.

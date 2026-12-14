@@ -70,6 +70,15 @@ impl Diarizer for SherpaDiarizer {
                 warnings: Vec::new(),
             },
             warnings: out.warnings,
+            prints: out
+                .prints
+                .into_iter()
+                .map(|p| pipeline::SpeakerPrint {
+                    speaker: p.speaker,
+                    secs: p.secs,
+                    vector: p.vector,
+                })
+                .collect(),
         })
     }
 }
@@ -80,6 +89,8 @@ struct Options {
     context: MeetingContext,
     speakers: Option<u32>,
     diarize_threshold: Option<f32>,
+    /// Nomes pela voz (ADR 0031): a diarização devolve as impressões.
+    voice_names: bool,
 }
 
 fn options(app: &AppHandle, meeting_id: i64) -> Options {
@@ -89,6 +100,7 @@ fn options(app: &AppHandle, meeting_id: i64) -> Options {
         context: crate::agenda::final_context(&cfg.dictionary, meeting_id),
         speakers: (cfg.meeting_speakers > 0).then_some(cfg.meeting_speakers),
         diarize_threshold: (cfg.diarize_threshold > 0.0).then_some(cfg.diarize_threshold),
+        voice_names: cfg.voice_names,
     }
 }
 
@@ -247,6 +259,23 @@ pub(crate) fn transcribe_mixed(
     progress: Option<pipeline::Progress<'_>>,
     cancel: Option<&std::sync::atomic::AtomicBool>,
 ) -> anyhow::Result<Vec<Row>> {
+    Ok(transcribe_mixed_with_voices(
+        app, engine, vad_model, samples, meeting_id, progress, cancel,
+    )?
+    .0)
+}
+
+/// Como [`transcribe_mixed`], com a impressão de voz de cada "Participante N"
+/// quando a opção de nomes pela voz está ligada (ADR 0031).
+fn transcribe_mixed_with_voices(
+    app: &AppHandle,
+    engine: &isper_core::WhisperEngine,
+    vad_model: &Path,
+    samples: &[f32],
+    meeting_id: i64,
+    progress: Option<pipeline::Progress<'_>>,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> anyhow::Result<(Vec<Row>, Vec<isper_core::store::MeetingVoice>)> {
     let opts = options(app, meeting_id);
     let diarizer = isper_diarize::models_installed().then(|| SherpaDiarizer {
         opts: isper_diarize::DiarizeOptions {
@@ -254,6 +283,7 @@ pub(crate) fn transcribe_mixed(
             threshold: opts
                 .diarize_threshold
                 .unwrap_or(isper_diarize::DEFAULT_THRESHOLD),
+            keep_prints: opts.voice_names,
             ..isper_diarize::DiarizeOptions::default()
         },
     });
@@ -285,7 +315,7 @@ pub(crate) fn transcribe_mixed(
             "diarização implausível — as falas ficam como \"Participantes\""
         );
     }
-    Ok(out.speaker_rows())
+    Ok((out.speaker_rows(), out.voice_prints()))
 }
 
 /// Como terminou um passe final que não falhou.
@@ -317,11 +347,14 @@ fn run(
     let mut rows: Vec<Row> = Vec::new();
 
     // Canal dos participantes: com diarização, se os modelos existirem.
+    let mut prints = Vec::new();
     let others = result.others_audio_f32()?;
     if !others.is_empty() {
-        rows.extend(transcribe_mixed(
+        let (others_rows, others_prints) = transcribe_mixed_with_voices(
             app, &engine, &vad_model, &others, meeting_id, None, None,
-        )?);
+        )?;
+        rows.extend(others_rows);
+        prints = others_prints;
     }
 
     // Canal do microfone: quem falou já se sabe, então nada de diarizar.
@@ -359,7 +392,19 @@ fn run(
         None => (Vec::new(), None),
     };
     let store = open_store()?;
-    match store.publish_final_segments(meeting_id, &rows, &detected, expected_rev)? {
+    // Nomes pela voz (ADR 0031): só com a opção ligada nesta gravação nada
+    // de voz é guardado.
+    let voices = opts
+        .voice_names
+        .then(|| crate::voice_names::prepare(&store, meeting_id, &rows, &detected, prints));
+    let voices_final = voices.as_ref().map(|v| v.as_final());
+    match store.publish_final_segments(
+        meeting_id,
+        &rows,
+        &detected,
+        expected_rev,
+        voices_final.as_ref(),
+    )? {
         FinalPublish::Published(n) => {
             rewrite_markdown(&store, meeting_id);
             Ok(Outcome::Published(n))

@@ -52,6 +52,7 @@ mod ui;
 mod undo;
 mod updater;
 mod views;
+mod voice_names;
 
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
@@ -261,6 +262,9 @@ fn main() {
             live_transcript,
             rename_speaker,
             remove_detected_speakers,
+            voice_names::list_known_voices,
+            voice_names::forget_voice,
+            voice_names::clear_voice_library,
             export_meeting,
             meeting_agent_markdown,
             open_logs_folder,

@@ -26,6 +26,16 @@ bata com ela.
   e as repetições de propósito ("sim sim", "já já"). Vale também para o
   ditado do assistente e da captura rápida. No ditado e na captura, o texto
   bruto continua no histórico.
+- **Nomes pela voz (beta).** Em Configurações → Reuniões, "Reconhecer vozes
+  conhecidas" (desligado por padrão). Quando você dá ou confirma o nome de um
+  participante na Biblioteca, o ISPer guarda a impressão de voz dele e, nas
+  próximas reuniões, sugere esse nome a quem tiver a mesma voz, com
+  sublinhado pontilhado e a dica "Sugerido pela voz". O nome do Teams e o
+  nome dado à mão valem mais. A impressão é dado biométrico de outra pessoa:
+  fica só neste PC, fora dos backups, da sincronia, das exportações e da IA.
+  A lista das vozes conhecidas fica nas Configurações, com "Esquecer" por
+  pessoa e "Apagar a biblioteca de vozes"; desligar a opção apaga tudo. O
+  limiar foi medido no LibriSpeech ([ADR 0031](docs/adr/0031-nomes-pela-voz.md)).
 - **Ditado longo pronto quase na hora.** Enquanto você fala, o ISPer já
   transcreve o que veio antes de cada pausa, e ao soltar o atalho só falta o
   último trecho. Na GPU, a espera de um ditado de 1 minuto caiu de ~2 s para

@@ -273,10 +273,12 @@
       const text = (s.text || '').trim();
       if (!text) continue;
       const detected = (withDetected && s.detected_speaker) || null;
+      // De onde veio a sugestão: a voz (ADR 0031) ou a chamada do Teams.
+      const byVoice = !!detected && s.detected_by === 'voice';
       const g = groups[groups.length - 1];
-      if (g && g.speaker === s.speaker && g.detected === detected && s.start_secs - g.end_secs < GROUP_GAP_SECS && s.end_secs - g.start_secs <= GROUP_MAX_SECS) {
+      if (g && g.speaker === s.speaker && g.detected === detected && g.byVoice === byVoice && s.start_secs - g.end_secs < GROUP_GAP_SECS && s.end_secs - g.start_secs <= GROUP_MAX_SECS) {
         g.text += ' ' + text; g.end_secs = Math.max(g.end_secs, s.end_secs);
-      } else groups.push({ speaker: s.speaker, detected, start_secs: s.start_secs, end_secs: s.end_secs, text });
+      } else groups.push({ speaker: s.speaker, detected, byVoice, start_secs: s.start_secs, end_secs: s.end_secs, text });
     }
     return groups;
   }
@@ -851,9 +853,11 @@
         seg.appendChild(el('div', 'ts', fmtClock(g.start_secs)));
         const shownName = g.detected || speaker(g.speaker);
         const sp = el('div', 'sp ' + spClass(g.speaker) + (g.detected ? ' detected' : ''), shownName);
-        sp.title = g.detected
-          ? t('library.speaker.detected-title', { label: speaker(g.speaker) })
-          : t('library.speaker.title', { name: shownName });
+        sp.title = g.byVoice
+          ? t('library.speaker.voice-title', { name: g.detected, label: speaker(g.speaker) })
+          : g.detected
+            ? t('library.speaker.detected-title', { label: speaker(g.speaker) })
+            : t('library.speaker.title', { name: shownName });
         if (g.detected) sp.dataset.speakerKey = g.speaker;
         keyboardClick(sp, t('library.speaker.rename-aria', { name: shownName }));
         sp.addEventListener('click', () => { if (!sp.querySelector('input')) renameSpeaker(sp, g.speaker, g.detected); });
