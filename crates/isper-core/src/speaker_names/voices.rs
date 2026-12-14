@@ -36,7 +36,9 @@ use crate::meeting::Speaker;
 /// ```
 ///
 /// Nenhum nome caiu na pessoa errada entre as conhecidas; o risco é a voz
-/// de fora. A 0,65 nenhuma passou, mesmo comprimida como numa chamada.
+/// de fora. A 0,65 nenhuma passou, mesmo comprimida como numa chamada. A
+/// biblioteca medida tinha até 4 impressões por voz; com uma só (o primeiro
+/// nome dado), valem os pares: até 0,04% das vozes diferentes passam.
 pub const THRESHOLD: f32 = 0.65;
 
 /// Folga mínima sobre o segundo nome mais parecido. No LibriSpeech quase

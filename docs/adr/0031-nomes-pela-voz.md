@@ -158,6 +158,12 @@ combinação: o risco é a voz de fora. Nos pares, a mesma voz tem mediana de
 - **L = 0,65:** nenhuma voz desconhecida ganhou nome em nenhuma condição com
   10 s ou mais, e o acerto fica entre 87% e 99%. A 0,60 a voz comprimida já
   aceita estranhos; a 0,70 o acerto cai para 71% a 92%.
+- **Uma impressão só.** A biblioteca medida tinha até 4 impressões por voz.
+  Logo depois do primeiro nome, a voz conhecida é uma impressão, e valem os
+  pares: a 0,65, de 8 (limpo, 10 s) a 20 (Opus, 20 s) dos 54.181 pares de
+  vozes diferentes passam, até 0,04%. Com 10 nomes guardados, uma voz de
+  fora tem perto de 0,4% de chance de passar de algum, antes da margem. A
+  voz conhecida melhora a cada reunião em que o nome é confirmado.
 - **M = 0,10:** quase não decide no LibriSpeech, onde as vozes são bem
   distintas. Fica pela voz parecida de verdade (irmãos, sotaque igual) e
   custa no máximo um ponto de acerto.

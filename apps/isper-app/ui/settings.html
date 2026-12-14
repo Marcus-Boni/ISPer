@@ -900,11 +900,10 @@
     box.hidden = false;
   }
   // Dois cliques para apagar: o primeiro pergunta, por 4 s. O nome acessível
-  // troca junto, para o leitor de tela ouvir a pergunta.
-  function twoStep(btn, ask, run) {
-    let armed = null;
-    const label = btn.textContent;
-    const aria = btn.getAttribute('aria-label');
+  // troca junto, para o leitor de tela ouvir a pergunta. Os textos são lidos
+  // no clique, no idioma da hora.
+  function twoStep(btn, askKey, run) {
+    let armed = null, label = '', aria = null;
     const reset = () => {
       armed = null;
       btn.textContent = label;
@@ -912,8 +911,10 @@
     };
     btn.addEventListener('click', async () => {
       if (!armed) {
-        btn.textContent = ask;
-        if (aria) btn.setAttribute('aria-label', ask);
+        label = btn.textContent;
+        aria = btn.getAttribute('aria-label');
+        btn.textContent = t(askKey);
+        if (aria) btn.setAttribute('aria-label', t(askKey));
         armed = setTimeout(reset, 4000);
         return;
       }
@@ -932,7 +933,7 @@
     main.appendChild(meta);
     const acts = el('div', 'mem-acts');
     const b = memButton(t('settings.reunioes.voice-forget'), t('settings.reunioes.voice-forget-aria', { name: v.name }), () => {});
-    twoStep(b, t('settings.reunioes.voice-forget-confirm'), async () => {
+    twoStep(b, 'settings.reunioes.voice-forget-confirm', async () => {
       try { await invoke('forget_voice', { name: v.name }); status(t('settings.reunioes.voice-forgotten', { name: v.name }), 'ok'); }
       catch (e) { status(t('common.error', { e }), 'err'); }
       loadVoices();
@@ -958,7 +959,7 @@
   });
   $('voiceoffyes').addEventListener('click', () => { $('voiceoff').hidden = true; status(t('settings.reunioes.voice-off-chosen'), 'ok'); });
   $('voiceoffno').addEventListener('click', () => { $('voicenames').checked = true; $('voiceoff').hidden = true; voiceNamesReq(); $('voicenames').focus(); });
-  twoStep($('voiceclear'), t('settings.reunioes.voice-clear-confirm'), async () => {
+  twoStep($('voiceclear'), 'settings.reunioes.voice-clear-confirm', async () => {
     try { const n = await invoke('clear_voice_library'); status(t('settings.reunioes.voice-cleared', { n }), 'ok'); }
     catch (e) { status(t('common.error', { e }), 'err'); }
     loadVoices();
