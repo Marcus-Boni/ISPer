@@ -144,6 +144,14 @@ pub fn run(args: &BenchArgs) -> anyhow::Result<PipelineReport> {
     )?;
 
     write_outputs(args, &cfg, &out)?;
+    // As janelas desta rodada, para comparar outro motor nas mesmas janelas
+    // (estudo do Cohere). O plano é determinístico: refazer custa só o VAD.
+    let (janelas, _) = pipeline::plan(&samples, &cfg.segmentation)?;
+    let janelas: Vec<[f32; 2]> = janelas.iter().map(|w| [w.start_secs, w.end_secs]).collect();
+    std::fs::write(
+        args.out_dir.join(format!("{}.windows.json", cfg.name)),
+        serde_json::to_string(&janelas)?,
+    )?;
     print_summary(&out.report);
     score_against_reference(args, &out)?;
     Ok(out.report)
@@ -457,15 +465,28 @@ pub fn compare(antes: &Path, depois: &Path) -> anyhow::Result<()> {
 }
 
 /// WER/CER entre dois arquivos de texto, sem rodar nada.
-pub fn score(reference: &Path, hypothesis: &Path, strip_accents: bool) -> anyhow::Result<()> {
+pub fn score(
+    reference: &Path,
+    hypothesis: &Path,
+    strip_accents: bool,
+    glossary: Option<&Path>,
+) -> anyhow::Result<()> {
     let r = std::fs::read_to_string(reference)
         .with_context(|| format!("falha ao ler {}", reference.display()))?;
-    let h = std::fs::read_to_string(hypothesis)
+    let mut h = std::fs::read_to_string(hypothesis)
         .with_context(|| format!("falha ao ler {}", hypothesis.display()))?;
     let n = Normalization {
         strip_accents,
         ..Normalization::default()
     };
+    if glossary.is_some() {
+        // A mesma correção que o passe final aplica: assim um motor sem
+        // prompt (o Cohere) é medido como entraria no ISPer.
+        let termos = load_context(glossary)?.terms();
+        h = isper_core::text::apply_dictionary(&h, &termos);
+        let (certos, total) = term_hits(&r, &h, &termos, &n);
+        println!("termos do glossário: {certos}/{total} certos (depois da correção)");
+    }
     let w = metrics::wer(&r, &h, &n);
     let c = metrics::cer(&r, &h, &n);
     println!(
@@ -492,5 +513,44 @@ fn fmt_ts(secs: f32) -> String {
         format!("{h}:{m:02}:{s:02}")
     } else {
         format!("{m:02}:{s:02}")
+    }
+}
+
+/// Quantas ocorrências de termos do glossário na referência aparecem na
+/// hipótese: por termo, o mínimo das duas contagens, somado. Ignora a
+/// posição; é o "acertou o nome?", não um alinhamento.
+fn term_hits(
+    reference: &str,
+    hypothesis: &str,
+    terms: &[String],
+    n: &Normalization,
+) -> (usize, usize) {
+    let r = format!(" {} ", n.words(reference).join(" "));
+    let h = format!(" {} ", n.words(hypothesis).join(" "));
+    terms
+        .iter()
+        .map(|t| format!(" {} ", n.words(t).join(" ")))
+        .filter(|t| t.trim().chars().count() > 1)
+        .fold((0, 0), |(certos, total), t| {
+            let na_ref = r.matches(&t).count();
+            (certos + na_ref.min(h.matches(&t).count()), total + na_ref)
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn termos_do_glossario_contam_por_ocorrencia() {
+        let n = Normalization::default();
+        let termos = vec!["Kubernetes".to_string(), "Azure DevOps".to_string()];
+        let (c, t) = term_hits(
+            "O Kubernetes roda no Azure DevOps. Kubernetes de novo.",
+            "o kubernetes roda no azure dev ops, Kubernetes de novo",
+            &termos,
+            &n,
+        );
+        assert_eq!((c, t), (2, 3));
     }
 }

@@ -1,0 +1,19 @@
+# Estudo E0 do Cohere Transcribe 2 (docs/estudos/cohere-transcribe-handy-yogurt.md).
+# Fora do workspace de propósito: o transcribe-cpp embute o seu próprio ggml,
+# e o whisper-rs-sys do app embute outro. Juntar os dois é o spike E1.
+[package]
+name = "estudo-cohere"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+transcribe-cpp = "=0.6.0"
+hound = "3.5.1"
+anyhow = "1"
+serde_json = "1"
+
+[features]
+cuda = ["transcribe-cpp/cuda"]
+
+[workspace]

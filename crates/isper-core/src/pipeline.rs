@@ -616,8 +616,12 @@ fn round_descriptor(
     })
 }
 
-/// Define as janelas segundo a estratégia escolhida.
-fn plan(samples_16k: &[f32], seg: &Segmentation) -> Result<(Vec<AsrWindow>, Vec<SpeechRegion>)> {
+/// Define as janelas segundo a estratégia escolhida. Pública para o
+/// benchmark entregar as mesmas janelas a outro motor de transcrição.
+pub fn plan(
+    samples_16k: &[f32],
+    seg: &Segmentation,
+) -> Result<(Vec<AsrWindow>, Vec<SpeechRegion>)> {
     let total = samples_16k.len() as f32 / WHISPER_SAMPLE_RATE as f32;
     match seg {
         Segmentation::Vad {
