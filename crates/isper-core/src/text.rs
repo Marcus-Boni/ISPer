@@ -242,6 +242,120 @@ pub fn filter_hallucinations(segments: Vec<TranscriptSegment>) -> Vec<Transcript
     out
 }
 
+// ------------------------------------------------- hesitações e gaguejos
+
+/// Hesitações que não são palavra em português nem em inglês: saem do ditado.
+/// Comparadas em minúsculas COM acento: dobrado, "hã" viraria "ha" (de "há")
+/// e "éé" viraria "ee". Ficam de fora de propósito "um" (artigo), "né",
+/// "tipo", "então", "ah", "oh" e os "sim" falados ("aham", "uhum").
+const FILLERS: &[&str] = &[
+    "ã", "ãh", "hã", "ãhn", "ahn", "hãn", "hum", "hm", "uh", "uhm", "ahm", "ehm",
+];
+
+/// Bases das hesitações esticadas ("éé", "ééé", "humm", "hmmm", "umm"): só
+/// contam com letra repetida, porque "é" é verbo, "e" é conjunção e "um" é
+/// artigo.
+const STRETCHED: &[&str] = &[
+    "é", "e", "ã", "ãh", "hã", "eh", "hum", "hm", "uh", "um", "uhm",
+];
+
+/// Palavras de classe fechada que ninguém repete de propósito: "o o carro",
+/// "que que você acha", "eu eu acho" viram uma só. Fora da lista ("sim sim",
+/// "não não", "já já", "logo logo", "nove nove") a repetição fica.
+const STUTTER_WORDS: &[&str] = &[
+    "o", "a", "os", "as", "um", "uma", "uns", "umas", "de", "do", "da", "dos", "das", "em", "no",
+    "na", "nos", "nas", "num", "numa", "ao", "à", "pra", "pro", "para", "por", "pelo", "pela",
+    "com", "que", "e", "ou", "mas", "se", "eu", "ele", "ela", "me", "te", "lhe",
+];
+
+fn is_filler(word: &str) -> bool {
+    let mut squeezed: Vec<char> = word.chars().collect();
+    squeezed.dedup();
+    let squeezed: String = squeezed.into_iter().collect();
+    FILLERS.contains(&word) || (squeezed != word && STRETCHED.contains(&squeezed.as_str()))
+}
+
+fn ends_sentence(s: &str) -> bool {
+    s.trim_end().is_empty() || s.trim_end().ends_with(['.', '!', '?', '…'])
+}
+
+/// Limpeza do ditado sem IA, antes do polimento opcional: tira as hesitações
+/// ("ãh", "éé", "hum") e junta o gaguejo em palavra de classe fechada
+/// ("o o" → "o"). Conservadora: a hesitação com "?" ("hã?" = "o quê?") fica,
+/// e um ditado que fosse só hesitação volta como veio.
+pub fn remove_disfluencies(text: &str) -> String {
+    let cleaned = text
+        .split('\n')
+        .map(clean_line)
+        .collect::<Vec<_>>()
+        .join("\n");
+    if cleaned.trim().is_empty() {
+        text.to_string()
+    } else {
+        cleaned
+    }
+}
+
+fn clean_line(line: &str) -> String {
+    let chars: Vec<char> = line.chars().collect();
+    let mut out = String::with_capacity(line.len());
+    let mut capital_owed = false;
+    // A última palavra mantida: o texto sem pontuação, se abria a frase e
+    // onde a pontuação dela começa em `out` (para trocá-la ao juntar o gaguejo).
+    let mut prev: Option<(String, bool, usize)> = None;
+    for t in tokenize(line) {
+        let raw: String = chars[t.start..t.end].iter().collect();
+        let core = raw.trim_matches(is_punct);
+        // Palavra com pontuação na frente ("(hum", "“o") fica como está.
+        let plain = !core.is_empty() && raw.starts_with(core);
+        let lower = core.to_lowercase();
+        let opens = ends_sentence(&out);
+
+        if plain && !t.trailing.contains('?') && is_filler(&lower) {
+            capital_owed |= opens && core.starts_with(char::is_uppercase);
+            // "sim, hã." → "sim.": o ponto final da hesitação fica com a frase.
+            if matches!(t.trailing.as_str(), "." | "!") && !out.is_empty() {
+                while out.ends_with([',', ';', ':', ' ']) {
+                    out.pop();
+                }
+                if !ends_sentence(&out) {
+                    out.push_str(&t.trailing);
+                }
+                prev = None;
+            }
+            continue;
+        }
+
+        if plain
+            && let Some((prev_core, prev_opened, cut)) = &prev
+            && STUTTER_WORDS.contains(&lower.as_str())
+            && (*prev_core == core || (*prev_opened && prev_core.to_lowercase() == core))
+            && out[*cut..].chars().all(|c| c == ',')
+        {
+            // "o, o carro" → "o carro": a pontuação passa a ser a da última.
+            out.truncate(*cut);
+            out.push_str(&t.trailing);
+            continue;
+        }
+
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        let first_letter = raw.char_indices().find(|(_, c)| c.is_alphanumeric());
+        match first_letter {
+            Some((i, c)) if capital_owed => {
+                out.push_str(&raw[..i]);
+                out.extend(c.to_uppercase());
+                out.push_str(&raw[i + c.len_utf8()..]);
+            }
+            _ => out.push_str(&raw),
+        }
+        capital_owed = false;
+        prev = plain.then(|| (core.to_string(), opens, out.len() - t.trailing.len()));
+    }
+    out
+}
+
 // ------------------------------------------------------- comandos de voz
 
 /// Comando falado → o que entra no texto. Frases dobradas (sem acento),
@@ -647,6 +761,64 @@ mod tests {
             .map(|s| s.text)
             .collect();
         assert_eq!(out, vec!["Olá a todos.", "Sim.", "Sim.", "Vamos começar."]);
+    }
+
+    // ---- hesitações e gaguejos
+    #[test]
+    fn limpeza_tira_hesitacoes_e_gaguejos_e_preserva_o_que_tem_sentido() {
+        let casos = [
+            // muda
+            (
+                "Ãh, eu acho que o o relatório fica pronto hoje.",
+                "Eu acho que o relatório fica pronto hoje.",
+            ),
+            (
+                "Então, hum, vamos marcar a reunião pra sexta.",
+                "Então, vamos marcar a reunião pra sexta.",
+            ),
+            ("Que que você acha, né?", "Que você acha, né?"),
+            ("Ééé, eu preciso de de um tempo.", "Eu preciso de um tempo."),
+            (
+                "Humm, deixa eu ver. Hmm. Tá certo.",
+                "Deixa eu ver. Tá certo.",
+            ),
+            ("Eu eu eu acho que sim, hã.", "Eu acho que sim."),
+            ("manda pro, pro João ahn amanhã", "manda pro João amanhã"),
+            (
+                "O o, o cliente ligou umm duas vezes",
+                "O cliente ligou duas vezes",
+            ),
+            // fica
+            ("Comprei um carro e um celular.", ""),
+            ("Ele vem amanhã, né?", ""),
+            ("Tipo, é um sistema tipo o SAP.", ""),
+            ("Então tá, sim sim, pode mandar.", ""),
+            ("Não não, isso não.", ""),
+            ("Já já eu te ligo, logo logo.", ""),
+            ("Vou de A a Z no relatório.", ""),
+            ("Hã? Não entendi.", ""),
+            ("Há um problema no ERP.", ""),
+            ("É, é isso mesmo.", ""),
+            ("Ah, entendi. Aham, pode ser.", ""),
+            ("Uhum, combinado.", ""),
+            ("Nós nos vemos amanhã.", ""),
+            ("O ramal é nove nove dois.", ""),
+            ("Escreve “o” entre aspas.", ""),
+            ("Hum.", ""),
+            ("", ""),
+        ];
+        for (entra, sai) in casos {
+            let esperado = if sai.is_empty() { entra } else { sai };
+            assert_eq!(remove_disfluencies(entra), esperado, "entrada: {entra}");
+        }
+    }
+
+    #[test]
+    fn limpeza_respeita_quebras_de_linha() {
+        assert_eq!(
+            remove_disfluencies("Hum, primeiro item\nsegundo, éé, item"),
+            "Primeiro item\nsegundo, item"
+        );
     }
 
     // ---- comandos de voz

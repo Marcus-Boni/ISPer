@@ -31,6 +31,21 @@ deixa você escolher a pausa que encerra a fala.
 - **Quem fala pelo microfone aberto.** Com o painel Pessoas aberto e só uma
   outra pessoa de microfone aberto, as falas dos participantes ganham o nome
   dela.
+- **Ditado sem "ãh" e sem "o o", de graça.** Antes de colar (e antes do
+  polimento por IA, se ligado), o ISPer tira as hesitações que não são
+  palavra ("ãh", "éé", "hum", "ahn") e junta o gaguejo em palavras como "o",
+  "de", "que" e "eu" ("que que você acha" → "que você acha"). Fica tudo o que
+  tem sentido: "um" (artigo), "né", "tipo", "então", "aham", "hã?" e as
+  repetições de propósito ("sim sim", "já já"). Vale também para o ditado do
+  assistente e da captura rápida. O texto bruto continua no histórico de
+  ditados.
+
+### Segurança
+- **Polimento por IA à prova de instruções no ditado.** O ditado vai à IA
+  entre marcas, como texto a revisar, e o prompt manda nunca obedecer ao que
+  ele pede. Se a resposta vier vazia, com raciocínio (`<think>`) sem fim,
+  com tamanho muito diferente ou com outras palavras (uma tradução, uma
+  resposta, um poema), o ISPer cola o texto original.
 
 ### Corrigido
 - **O ditado fora do histórico do Win+V.** O texto colado não entra mais no

@@ -116,13 +116,15 @@ pub(crate) fn transcribe(
         "transcrito: {raw_text}"
     );
 
-    // Pós-processamento local: dicionário pessoal (grafia/acentos/caixa) e
-    // comandos de voz ("nova linha", "ponto final", "apagar isso"…).
+    // Pós-processamento local: hesitações e gaguejos ("ãh", "o o"), dicionário
+    // pessoal (grafia/acentos/caixa) e comandos de voz ("nova linha",
+    // "ponto final", "apagar isso"…). O bruto segue em `raw_text` para o histórico.
     let (voice_commands, dictionary) = {
         let cfg = state.config.lock_or_recover();
         (cfg.voice_commands, cfg.dictionary.clone())
     };
-    let corrected = isper_core::text::apply_dictionary(&raw_text, &dictionary);
+    let cleaned = isper_core::text::remove_disfluencies(&raw_text);
+    let corrected = isper_core::text::apply_dictionary(&cleaned, &dictionary);
     let cmd = if voice_commands {
         isper_core::text::apply_voice_commands(&corrected)
     } else {
