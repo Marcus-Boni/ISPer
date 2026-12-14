@@ -126,15 +126,18 @@ pub(crate) fn toggle_meeting(app: &AppHandle) -> anyhow::Result<()> {
     });
     let opts = {
         let cfg = state.config.lock_or_recover();
+        // Os convidados da reunião que está começando entram no glossário.
+        let (initial_prompt, dictionary) = crate::agenda::live_glossary(&cfg.dictionary)
+            .unwrap_or_else(|| (cfg.initial_prompt(), cfg.dictionary.clone()));
         MeetingOptions {
             lang: cfg.lang.clone(),
-            initial_prompt: cfg.initial_prompt(),
+            initial_prompt,
             source: LoopbackSource::parse(&cfg.meeting_source),
             input_device: cfg.input_device.clone(),
             on_segment: Some(on_segment),
             on_partial: Some(on_partial),
             on_block: Some(on_block),
-            dictionary: cfg.dictionary.clone(),
+            dictionary,
         }
     };
     let started = engine
