@@ -2,6 +2,7 @@
 
 use crate::prelude::*;
 use isper_core::RawAudio;
+use isper_core::dictation::Pieces;
 
 pub(crate) fn on_pressed(app: &AppHandle) {
     let state = app.state::<AppState>();
@@ -72,12 +73,54 @@ pub(crate) struct Heard {
     pub(crate) infer_secs: f32,
 }
 
+/// Um trecho do ditado fechou numa pausa enquanto a pessoa ainda fala:
+/// transcreve já, para que ao soltar a tecla só falte a cauda. `pieces` vive
+/// na thread do pipeline e recomeça a cada gravação. `behind` = já há outro
+/// evento na fila: este trecho espera e vai junto com o próximo.
+pub(crate) fn on_piece(
+    app: &AppHandle,
+    pieces: &mut Pieces,
+    start: usize,
+    audio: RawAudio,
+    behind: bool,
+) {
+    let state = app.state::<AppState>();
+    if *state.route.lock_or_recover() != AudioRoute::Dictation {
+        return;
+    }
+    let Some(engine) = state.engine.lock_or_recover().clone() else {
+        return;
+    };
+    let Some(piece) = pieces.ready(start, audio, behind) else {
+        return;
+    };
+    let (lang, glossary) = {
+        let cfg = state.config.lock_or_recover();
+        (cfg.lang.clone(), cfg.initial_prompt())
+    };
+    if let Err(e) = pieces.add(&engine, piece, &lang, glossary.as_deref()) {
+        tracing::warn!("trecho do ditado falhou ({e}) — o ditado sai inteiro num passe só");
+        *pieces = Pieces::default();
+    }
+}
+
 /// Transcreve e aplica o dicionário e os comandos de voz — a parte comum do
 /// ditado e da captura de tarefas. `Ok(None)` = descartado por comando de voz
 /// ("apagar isso"). `event` é o tipo da métrica local (ditado ou captura).
 pub(crate) fn transcribe(
     app: &AppHandle,
     raw: RawAudio,
+    event: &str,
+) -> anyhow::Result<Option<Heard>> {
+    transcribe_rest(app, raw, Pieces::default(), event)
+}
+
+/// Como [`transcribe`], partindo dos trechos que já foram transcritos
+/// enquanto a pessoa falava: só a cauda vai ao Whisper agora.
+fn transcribe_rest(
+    app: &AppHandle,
+    raw: RawAudio,
+    pieces: Pieces,
     event: &str,
 ) -> anyhow::Result<Option<Heard>> {
     if raw.duration_secs() < 0.4 {
@@ -96,9 +139,10 @@ pub(crate) fn transcribe(
     };
 
     let audio_secs = raw.duration_secs();
-    let samples = raw.into_whisper_input()?;
+    let ahead = pieces.covered > 0;
+    let released = Instant::now();
     // Métrica local: inferência (tempo e fator de tempo real) e falhas do motor.
-    let t = match engine.transcribe(&samples, &lang, prompt.as_deref()) {
+    let t = match pieces.finish(&engine, raw, &lang, prompt.as_deref()) {
         Ok(t) => t,
         Err(e) => {
             record_event(event, false, None, Some(audio_secs));
@@ -113,6 +157,8 @@ pub(crate) fn transcribe(
     tracing::info!(
         audio_secs,
         infer_secs = t.infer_secs,
+        wait_secs = released.elapsed().as_secs_f32(),
+        in_pieces = ahead,
         "transcrito: {raw_text}"
     );
 
@@ -159,11 +205,16 @@ pub(crate) fn save_to_history(app: &AppHandle, text: &str, heard: &Heard) {
     }
 }
 
-/// Transcreve, pós-processa e cola o ditado. `Ok(None)` = descartado por
-/// comando de voz ("apagar isso"), sem colar nada.
-pub(crate) fn dictate(app: &AppHandle, raw: RawAudio) -> anyhow::Result<Option<String>> {
+/// Transcreve, pós-processa e cola o ditado. `pieces` = os trechos que já
+/// saíram enquanto a pessoa falava. `Ok(None)` = descartado por comando de
+/// voz ("apagar isso"), sem colar nada.
+pub(crate) fn dictate(
+    app: &AppHandle,
+    raw: RawAudio,
+    pieces: Pieces,
+) -> anyhow::Result<Option<String>> {
     let _ = app.emit("isper-state", json!({"state": "transcribing"}));
-    let Some(heard) = transcribe(app, raw, EVENT_DICTATION)? else {
+    let Some(heard) = transcribe_rest(app, raw, pieces, EVENT_DICTATION)? else {
         tracing::info!("ditado descartado por comando de voz");
         return Ok(None);
     };

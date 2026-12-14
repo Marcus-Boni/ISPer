@@ -73,7 +73,7 @@ pub(crate) fn audio_err(e: impl std::fmt::Display) -> IsperError {
 
 /// Áudio cru como veio da fonte: amostras intercaladas na taxa original.
 /// Se stereo, o layout é [esq, dir, esq, dir, ...].
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RawAudio {
     /// Amostras em f32 normalizado (`-1.0..=1.0`), intercaladas por canal.
     pub samples: Vec<f32>,

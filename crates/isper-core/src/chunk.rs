@@ -72,6 +72,27 @@ impl ChunkOptions {
     pub fn relaxed() -> Self {
         Self::default()
     }
+
+    /// Perfil do ditado em pedaços ([`DictationCutter`]). Diferente do ao
+    /// vivo, aqui o corte é definitivo (não há passe final que refaça), então:
+    ///
+    /// - só corta numa pausa de verdade — a janela de 300 ms é maior que a
+    ///   oclusão de um /t/ ou /p/ (até ~150 ms), e o corte cai no meio dela;
+    /// - nunca força: sem pausa, o pedaço segue até a pessoa soltar a tecla,
+    ///   como era antes (`max_secs` fica fora de alcance);
+    /// - alvo de 10 s: cada chamada ao Whisper tem um custo fixo (~0,5 s na
+    ///   GPU), então o ditado curto segue inteiro, num passe só, como sempre.
+    ///   Medido com `isper-cli ditado`: com 8 s os cortes já caíam no meio da
+    ///   frase; com 15 s o pedaço ainda na fila ao soltar custava ~1,7 s.
+    pub fn dictation() -> Self {
+        Self {
+            target_secs: 10.0,
+            max_secs: f32::MAX,
+            search_secs: 2.0,
+            window_ms: 300,
+            ..Self::default()
+        }
+    }
 }
 
 /// Por que o corte aconteceu naquele ponto.
@@ -147,6 +168,103 @@ pub fn plan_cut(
         at: best_frame * ch,
         reason: CutReason::Forced,
     })
+}
+
+/// De quanto em quanto áudio o ditado reavalia o corte (em amostras, não no
+/// relógio: o mesmo áudio dá sempre os mesmos cortes, venha em pacotes do
+/// tamanho que vier).
+const DICTATION_CHECK_SECS: f32 = 0.4;
+
+/// Corta o ditado em pedaços enquanto a pessoa ainda fala, só em pausas de
+/// verdade ([`ChunkOptions::dictation`]). Recebe o buffer da gravação inteira
+/// (amostras intercaladas, na taxa do microfone) e diz quando o próximo
+/// pedaço fechou.
+#[derive(Debug, Clone)]
+pub struct DictationCutter {
+    opts: ChunkOptions,
+    rate: u32,
+    channels: usize,
+    /// Onde começa o pedaço aberto.
+    start: usize,
+    /// Próximo ponto do buffer em que o corte é reavaliado.
+    next_check: usize,
+    step: usize,
+}
+
+impl DictationCutter {
+    /// Cortador com o perfil do ditado.
+    pub fn new(sample_rate: u32, channels: u16) -> Self {
+        Self::with_options(sample_rate, channels, ChunkOptions::dictation())
+    }
+
+    /// Cortador com outras regras (o laboratório compara alvos).
+    pub fn with_options(sample_rate: u32, channels: u16, opts: ChunkOptions) -> Self {
+        let channels = usize::from(channels.max(1));
+        let step = ((sample_rate as f32 * DICTATION_CHECK_SECS) as usize).max(1) * channels;
+        Self {
+            opts,
+            rate: sample_rate,
+            channels,
+            start: 0,
+            next_check: step,
+            step,
+        }
+    }
+
+    /// Onde termina o último pedaço cortado (amostras intercaladas).
+    pub fn cut_so_far(&self) -> usize {
+        self.start
+    }
+
+    /// `buf` é a gravação desde o começo. Devolve o próximo pedaço fechado,
+    /// se já houver um; chame de novo até dar `None` (um pacote grande pode
+    /// fechar mais de um).
+    pub fn poll(&mut self, buf: &[f32]) -> Option<std::ops::Range<usize>> {
+        while self.next_check <= buf.len() {
+            let upto = self.next_check;
+            self.next_check += self.step;
+            let Some(Cut {
+                at,
+                reason: CutReason::Silence,
+            }) = plan_cut(&buf[self.start..upto], self.rate, self.channels, &self.opts)
+            else {
+                continue; // sem pausa (um corte forçado não vale no ditado)
+            };
+            let piece = self.start..self.start + at;
+            self.start = piece.end;
+            return Some(piece);
+        }
+        None
+    }
+}
+
+/// `tail` é só pausa — nenhuma janela dele passa do limite que o corte usa
+/// para chamar uma janela de silêncio, medido contra a gravação inteira
+/// (`whole`)? É o fim do ditado depois do último pedaço: transcrever silêncio
+/// sozinho é pedir ao Whisper que invente ("Obrigado.").
+pub fn is_pause(
+    tail: &[f32],
+    whole: &[f32],
+    sample_rate: u32,
+    channels: usize,
+    opts: &ChunkOptions,
+) -> bool {
+    let ch = channels.max(1);
+    let frames = tail.len() / ch;
+    let limite = (rms(whole) * opts.silence_ratio).min(opts.silence_floor);
+    let win = ((sample_rate as f32 * opts.window_ms as f32 / 1000.0) as usize).max(1);
+    if frames < win {
+        return rms(tail) <= limite;
+    }
+    let mut f = 0;
+    while f + win <= frames {
+        if rms_frames(tail, ch, f, win) > limite {
+            return false;
+        }
+        f += (win / 2).max(1);
+    }
+    // O pedaço final que sobra depois da última janela inteira também conta.
+    rms_frames(tail, ch, frames - win, win) <= limite
 }
 
 /// RMS de `win` frames a partir de `from`, misturando os canais.
@@ -296,6 +414,190 @@ mod tests {
     }
 
     use proptest::prelude::*;
+
+    /// xorshift: ruído e sorteios reprodutíveis a partir de uma semente.
+    struct Rng(u64);
+
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+        fn range(&mut self, lo: u32, hi: u32) -> u32 {
+            lo + (self.next() % u64::from(hi - lo)) as u32
+        }
+        fn unit(&mut self) -> f32 {
+            (self.next() % 10_000) as f32 / 10_000.0
+        }
+    }
+
+    fn ruido(rng: &mut Rng, out: &mut Vec<f32>, frames: usize, amp: f32) {
+        out.extend((0..frames).map(|_| (rng.unit() * 2.0 - 1.0) * amp));
+    }
+
+    /// Ditado sintético, mono: palavras de 1 a 4 sílabas (100–250 ms, com
+    /// oclusões de até 100 ms entre elas, como o /t/ de "manual") separadas
+    /// por espaços curtos e, às vezes, por pausas de 350 ms a 1,5 s, sobre um
+    /// ruído de fundo. Voz em volume normal de microfone (RMS de 0,05 a 0,3);
+    /// fala abaixo do piso de silêncio (0,02) não é distinguível de pausa
+    /// para um detector por energia. Devolve o áudio e onde está cada palavra.
+    fn ditado(seed: u64, rate: u32, secs: f32) -> (Vec<f32>, Vec<std::ops::Range<usize>>) {
+        let mut rng = Rng(seed | 1);
+        let ms = |v: u32| v as usize * rate as usize / 1000;
+        let total = (secs * rate as f32) as usize;
+        let fundo = 0.0005 + rng.unit() * 0.0035;
+        let mut out = Vec::with_capacity(total + rate as usize * 2);
+        let mut palavras = Vec::new();
+        while out.len() < total {
+            let espaco = if rng.range(0, 10) < 3 {
+                rng.range(350, 1500)
+            } else {
+                rng.range(0, 200)
+            };
+            ruido(&mut rng, &mut out, ms(espaco), fundo);
+            let inicio = out.len();
+            let amp = 0.08 + rng.unit() * 0.42;
+            for s in 0..rng.range(1, 5) {
+                if s > 0 {
+                    let oclusao = rng.range(0, 100);
+                    ruido(&mut rng, &mut out, ms(oclusao), fundo);
+                }
+                let silaba = rng.range(100, 250);
+                ruido(&mut rng, &mut out, ms(silaba), amp);
+            }
+            palavras.push(inicio..out.len());
+        }
+        ruido(&mut rng, &mut out, ms(400), fundo);
+        (out, palavras)
+    }
+
+    fn intercalar(mono: &[f32], ch: usize) -> Vec<f32> {
+        mono.iter()
+            .flat_map(|s| std::iter::repeat_n(*s, ch))
+            .collect()
+    }
+
+    /// Alimenta o cortador como o gravador: pacotes de `pacote(i)` frames,
+    /// com o buffer crescendo. Devolve onde cada pedaço terminou.
+    fn cortes(
+        buf: &[f32],
+        rate: u32,
+        ch: usize,
+        opts: &ChunkOptions,
+        mut pacote: impl FnMut() -> usize,
+    ) -> Vec<usize> {
+        let mut cutter = DictationCutter::with_options(rate, ch as u16, opts.clone());
+        let mut out = Vec::new();
+        let mut lido = 0;
+        while lido < buf.len() {
+            lido = (lido + pacote().max(1) * ch).min(buf.len());
+            while let Some(p) = cutter.poll(&buf[..lido]) {
+                out.push(p.end);
+            }
+        }
+        out
+    }
+
+    /// Alvo curto: mais cortes por caso, mesmo critério de pausa.
+    fn ditado_curto() -> ChunkOptions {
+        ChunkOptions {
+            target_secs: 2.0,
+            ..ChunkOptions::dictation()
+        }
+    }
+
+    #[test]
+    fn ditado_curto_segue_inteiro() {
+        // 8 s, com pausas: abaixo do alvo, nada é cortado — o ditado curto
+        // vai ao Whisper num passe só, como sempre foi.
+        let (buf, _) = ditado(7, SR, 8.0);
+        assert!(buf.len() < (SR as f32 * ChunkOptions::dictation().target_secs) as usize);
+        assert!(cortes(&buf, SR, 1, &ChunkOptions::dictation(), || 160).is_empty());
+    }
+
+    #[test]
+    fn ditado_longo_e_cortado_nas_pausas() {
+        let (buf, palavras) = ditado(42, SR, 60.0);
+        let cuts = cortes(&buf, SR, 1, &ChunkOptions::dictation(), || 160);
+        assert!(
+            cuts.len() >= 2,
+            "60 s com pausas e só {} corte(s)",
+            cuts.len()
+        );
+        for c in cuts {
+            assert!(
+                palavras.iter().all(|w| !w.contains(&c)),
+                "cortou dentro de uma palavra em {:.2} s",
+                c as f32 / SR as f32
+            );
+        }
+    }
+
+    #[test]
+    fn fala_corrida_no_ditado_nunca_e_cortada() {
+        // Sem pausa nenhuma, nem passando muito do alvo: o corte forçado do
+        // ao vivo não vale no ditado.
+        let buf = fala(40.0, 0.3);
+        assert!(cortes(&buf, SR, 1, &ChunkOptions::dictation(), || 160).is_empty());
+    }
+
+    #[test]
+    fn cauda_so_de_pausa_e_reconhecida() {
+        let mut whole = fala(16.0, 0.3);
+        let antes = whole.len();
+        let mut rng = Rng(9);
+        ruido(&mut rng, &mut whole, SR as usize, 0.003);
+        let opts = ChunkOptions::dictation();
+        assert!(is_pause(&whole[antes..], &whole, SR, 1, &opts));
+        // Mais curta que a janela também.
+        assert!(is_pause(&whole[whole.len() - 800..], &whole, SR, 1, &opts));
+
+        // Um "ok" de 200 ms, baixo perto do resto, ainda é fala.
+        let mut com_fala = whole.clone();
+        com_fala.extend(fala(0.2, 0.05));
+        ruido(&mut rng, &mut com_fala, SR as usize / 2, 0.003);
+        assert!(!is_pause(&com_fala[antes..], &com_fala, SR, 1, &opts));
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(48))]
+
+        /// O ditado nunca é cortado dentro de uma palavra (nem na oclusão
+        /// entre sílabas), sempre com folga de 50 ms até a fala mais
+        /// próxima, e o mesmo áudio dá sempre os mesmos cortes, em pacotes de
+        /// qualquer tamanho.
+        #[test]
+        fn ditado_nunca_e_cortado_dentro_da_fala(
+            seed in any::<u64>(),
+            rate in prop_oneof![Just(16_000u32), Just(48_000)],
+            ch in 1usize..=2,
+            pacote_max in 1usize..4_000,
+        ) {
+            let (mono, palavras) = ditado(seed, rate, 10.0);
+            let buf = intercalar(&mono, ch);
+            let opts = ditado_curto();
+            let mut rng = Rng(seed ^ 0x5eed);
+            let cuts = cortes(&buf, rate, ch, &opts, || rng.range(1, pacote_max as u32 + 1) as usize);
+
+            let folga = rate as usize * 50 / 1000;
+            let mut anterior = 0;
+            for &c in &cuts {
+                prop_assert!(c > anterior && c <= buf.len() && c % ch == 0);
+                anterior = c;
+                let f = c / ch;
+                for w in &palavras {
+                    prop_assert!(
+                        f + folga <= w.start || f >= w.end + folga,
+                        "corte em {} perto/dentro da palavra {:?}", f, w
+                    );
+                }
+            }
+            // Determinismo: o buffer inteiro de uma vez dá os mesmos cortes.
+            prop_assert_eq!(cuts, cortes(&buf, rate, ch, &opts, || usize::MAX / 4));
+        }
+    }
 
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(64))]

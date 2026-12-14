@@ -591,7 +591,19 @@ fn main() {
             let events = app.state::<AppState>().audio.events();
             let handle = app.handle().clone();
             std::thread::spawn(move || {
-                for RecorderEvent::Finished(result) in events.iter() {
+                // O que o ditado em andamento já transcreveu enquanto a pessoa fala.
+                let mut pieces = isper_core::dictation::Pieces::default();
+                for event in events.iter() {
+                    let result = match event {
+                        RecorderEvent::Piece { start, audio } => {
+                            let behind = !events.is_empty();
+                            on_piece(&handle, &mut pieces, start, audio, behind);
+                            continue;
+                        }
+                        RecorderEvent::Finished(result) => result,
+                    };
+                    // A gravação acabou: os trechos dela vão com ela, e só ela.
+                    let spoken = std::mem::take(&mut pieces);
                     *handle.state::<AppState>().phase.lock_or_recover() = Phase::Processing;
 
                     // Quem pediu a gravação: o atalho de anotar vira cartões e
@@ -615,7 +627,7 @@ fn main() {
 
                     let outcome = result
                         .map_err(anyhow::Error::from)
-                        .and_then(|raw| dictate(&handle, raw));
+                        .and_then(|raw| dictate(&handle, raw, spoken));
                     match outcome {
                         Ok(Some(text)) => {
                             let _ =
