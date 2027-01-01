@@ -11,6 +11,15 @@ bata com ela.
 
 ## [Unreleased]
 
+## [0.33.0] - 2027-01-01
+
+A Biblioteca ficou organizada em torno do fluxo real de uso: exportar o `.md`
+completo direto para a pasta escolhida (já selecionado no Explorador), copiar
+o mesmo Markdown para um agente e otimizar com IA quando quiser. A tela de
+Projetos agora busca também nas transcrições e abre direto no trecho encontrado,
+a cópia fica acessível durante a leitura (inclusive sem notas pessoais) e o ISPer
+pode abrir o Explorador na ata original assim que terminar de salvar.
+
 ### Adicionado
 - **Busca em Projetos.** Encontre uma frase no resumo ou na transcrição e
   abra a Biblioteca no trecho, com o projeto e a busca preservados.
@@ -1311,7 +1320,8 @@ dia e de noite, em português ou em inglês, e utilizável só pelo teclado.
 - Loopback por processo (só o Teams), diarização com sherpa-onnx, Biblioteca
   de reuniões e ditados, indicador arrastável com modo mini.
 
-[Unreleased]: https://github.com/Marcus-Boni/ISPer/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/Marcus-Boni/ISPer/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.29.0...v0.30.0
