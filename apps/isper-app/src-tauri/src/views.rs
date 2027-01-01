@@ -419,23 +419,39 @@ pub(crate) fn open_onboarding(app: &AppHandle) {
 /// Abre a Biblioteca já com a reunião selecionada. A página pede a reunião
 /// por `take_pending_meeting` ao carregar e a cada `isper-library-select`.
 pub(crate) fn open_library_at(app: &AppHandle, meeting_id: i64) {
-    open_library_at_time(app, meeting_id, None);
+    select_in_library(
+        app,
+        PendingMeeting {
+            id: meeting_id,
+            at: None,
+            query: None,
+        },
+    );
 }
 
-/// A Biblioteca na reunião, já no instante `at` (segundos), quando dado.
-pub(crate) fn open_library_at_time(app: &AppHandle, meeting_id: i64, at: Option<f32>) {
-    let state = app.state::<AppState>();
-    *state.pending_meeting.lock_or_recover() = Some(meeting_id);
-    *state.pending_at.lock_or_recover() = at;
+fn select_in_library(app: &AppHandle, target: PendingMeeting) {
+    *app.state::<AppState>().pending_meeting.lock_or_recover() = Some(target);
     open_library(app);
     let _ = app.emit_to(MAIN, "isper-library-select", ());
 }
 
-/// Abre a reunião na Biblioteca no minuto em que algo foi dito (a origem de
-/// uma tarefa da caixa de entrada).
+/// Hoje aponta para o instante de uma tarefa. Projetos também pode indicar
+/// a frase que levou à reunião, para a Biblioteca destacá-la ao abrir.
 #[tauri::command]
-pub(crate) fn open_meeting_at(app: AppHandle, meeting_id: i64, at: Option<f32>) {
-    open_library_at_time(&app, meeting_id, at);
+pub(crate) fn open_meeting_at(
+    app: AppHandle,
+    meeting_id: i64,
+    at: Option<f32>,
+    query: Option<String>,
+) {
+    select_in_library(
+        &app,
+        PendingMeeting {
+            id: meeting_id,
+            at,
+            query,
+        },
+    );
 }
 
 /// Janela do ISPer Copilot: HUD de decisões e notetaker em tempo real durante
@@ -533,20 +549,21 @@ pub(crate) async fn open_home_window(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// A reunião que a Biblioteca deve abrir, e o instante, se houver.
+/// A reunião que a Biblioteca deve abrir e o trecho solicitado.
 #[derive(Debug, serde::Serialize)]
 pub(crate) struct PendingMeeting {
     id: i64,
     at: Option<f32>,
+    query: Option<String>,
 }
 
 /// A Biblioteca chama ao carregar e ao receber `isper-library-select`.
 #[tauri::command]
 pub(crate) fn take_pending_meeting(app: AppHandle) -> Option<PendingMeeting> {
-    let state = app.state::<AppState>();
-    let id = state.pending_meeting.lock_or_recover().take()?;
-    let at = state.pending_at.lock_or_recover().take();
-    Some(PendingMeeting { id, at })
+    app.state::<AppState>()
+        .pending_meeting
+        .lock_or_recover()
+        .take()
 }
 
 /// A página da janela principal pintou: a janela aparece, e a página recebe a

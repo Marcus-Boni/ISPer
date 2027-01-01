@@ -24,10 +24,11 @@ de volta para reconstruir a Biblioteca.
   o resumo (com os títulos um nível abaixo), o que foi validado no Copilot
   (tipo, responsável, prazo, minuto), as notas, os momentos marcados e as
   falas com horário.
-- **Num toque:** "Copiar para agente" na reunião da Biblioteca. E "Agente" nas
-  exportações, com o **nome padronizado** `aaaa-mm-dd hhhmm - Projeto -
-  Assunto.md` (sem projeto, sem o meio; sem os caracteres que o Windows
-  recusa), na pasta das reuniões.
+- **Num toque.** “Copiar .md para agente” e “Exportar .md” usam o mesmo
+  Markdown. O arquivo recebe data, hora, projeto (se houver) e assunto.
+  A Biblioteca mostra a pasta de exportação, inicialmente Downloads\ISPer,
+  lembra a escolha do usuário e seleciona a cópia no Explorador.
+  “Mais ações” também oferece o formato simples da ata.
 - **A versão da tela:** com o alternador em Otimizada, vai a limpa
   ([0028](0028-otimizar-a-transcricao.md)).
 - **A ata não muda**: nome e formato continuam os de sempre.
@@ -36,7 +37,7 @@ de volta para reconstruir a Biblioteca.
 
 - O que o agente recebe é o que o banco sabe; um resumo ou um projeto que
   falta simplesmente não aparece (o projeto sai como `null`).
-- Exportar de novo sobrescreve o arquivo de mesmo nome.
+- Exportar de novo cria uma cópia numerada e preserva as anteriores.
 
 ## Alternativas consideradas
 

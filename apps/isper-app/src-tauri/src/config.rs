@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 /// Modos de `after_meeting`.
-pub(crate) const AFTER_MEETING_MODES: [&str; 3] = ["notify", "open", "silent"];
+pub(crate) const AFTER_MEETING_MODES: [&str; 4] = ["notify", "open", "reveal", "silent"];
 
 /// Versão do formato do `config.toml`. Um arquivo antigo chega com 0 (o campo
 /// não existia) e passa por [`AppConfig::migrate`]; um arquivo de versão maior
@@ -63,9 +63,13 @@ pub struct AppConfig {
     #[serde(default = "default_polish_style")]
     pub polish_style: String,
     /// Ao salvar a reunião: `notify` (toast do Windows; clicar abre a
-    /// Biblioteca) · `open` (abre o `.md` no app padrão) · `silent`.
+    /// Biblioteca) · `open` (abre o `.md` no app padrão) · `reveal` (seleciona a ata
+    /// no Explorador) · `silent`.
     #[serde(default = "default_after_meeting")]
     pub after_meeting: String,
+    /// Cópias da Biblioteca. Sem escolha explícita, usa Downloads/ISPer.
+    #[serde(default)]
+    pub meeting_export_dir: Option<PathBuf>,
     /// Comandos de voz no ditado ("nova linha", "ponto final", "apagar isso"…).
     #[serde(default = "default_true")]
     pub voice_commands: bool,
@@ -245,6 +249,7 @@ impl Default for AppConfig {
             polish: false,
             polish_style: default_polish_style(),
             after_meeting: default_after_meeting(),
+            meeting_export_dir: None,
             voice_commands: true,
             dictation_pause_ms: default_dictation_pause(),
             mark_shortcut: default_mark_shortcut(),
@@ -555,6 +560,19 @@ mod tests {
     }
 
     #[test]
+    fn acao_ao_salvar_reuniao_preserva_a_escolha() {
+        assert_eq!(AppConfig::default().after_meeting, "notify");
+        for mode in ["notify", "open", "reveal", "silent"] {
+            let mut cfg: AppConfig = toml::from_str(&format!("after_meeting = {mode:?}")).unwrap();
+            cfg.normalize();
+            assert_eq!(cfg.after_meeting, mode);
+            let saved = toml::to_string_pretty(&cfg).unwrap();
+            let restored: AppConfig = toml::from_str(&saved).unwrap();
+            assert_eq!(restored.after_meeting, mode);
+        }
+    }
+
+    #[test]
     fn arquivo_antigo_ou_de_versao_nova_le_com_os_padroes() {
         // Só o que a versão antiga conhecia: o resto vem do padrão.
         let cfg: AppConfig = toml::from_str("lang = \"en\"\n").unwrap();
@@ -767,6 +785,7 @@ mod tests {
             lang: "en".into(),
             dictionary: vec!["Kanban".into()],
             overlay_pos: Some((120, -40)),
+            meeting_export_dir: Some(PathBuf::from(r"C:\Atas, reuniões\Equipe")),
             polish: true,
             // Uma tabela no meio dos valores simples: o TOML precisa aceitar.
             main_window: Some(WindowGeom {

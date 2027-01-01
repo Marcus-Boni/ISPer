@@ -26,8 +26,8 @@ ISPer não inventa ([0021](0021-assistente-pessoal-no-isper.md)).
   (schema v11): vazia é a fala que era só hesitação; nula, a que fica como
   está. A original não muda. O passe final apaga e regrava as falas, e a
   versão limpa vai junto (otimiza-se de novo).
-- **Só no botão.** "Otimizar" na reunião da Biblioteca; nada roda sozinho, e
-  o custo só existe quando a pessoa pede.
+- **Só no botão.** “Otimizar” e “Otimizar e copiar .md” acionam a IA.
+  Exportar e copiar uma versão existente são operações locais.
 - **Fala por fala, pelo id.** As falas vão numeradas pelo id do banco, em
   lotes de ~8 mil caracteres (a reunião longa não esbarra no limite do
   resumo), com saída estruturada; voltam pelo mesmo id. Horário e falante não
@@ -35,7 +35,7 @@ ISPer não inventa ([0021](0021-assistente-pessoal-no-isper.md)).
   demais (fica a original), o id que não foi pedido e a fala longa que voltou
   vazia. Se o passe final trocar as falas no meio, nada é gravado.
 - **Onde a versão limpa vale:** a tela (com o alternador Otimizada/Original),
-  copiar, exportar (`-otimizada` ao lado do arquivo) e o assistente, que cita
+  copiar, exportar na pasta escolhida e o assistente, que cita
   a fala limpa quando ela existe. A ata `.md`, o resumo e a busca continuam
   na original.
 

@@ -474,6 +474,7 @@ pub(crate) fn apply_settings(app: AppHandle, patch: SettingsPatch) -> Result<Str
         polish: patch.polish,
         polish_style: patch.polish_style.unwrap_or_default(),
         after_meeting: patch.after_meeting.unwrap_or_default(),
+        meeting_export_dir: previous.meeting_export_dir,
         voice_commands: patch.voice_commands,
         dictation_pause_ms: patch
             .dictation_pause_ms

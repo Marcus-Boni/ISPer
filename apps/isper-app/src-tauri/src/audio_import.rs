@@ -599,6 +599,7 @@ fn notify_done(
         .clone();
     match after.as_str() {
         "open" => open_file(md),
+        "reveal" => reveal_saved_minutes(app, id, title, md),
         "silent" => {}
         _ => {
             let summary = if has_summary {

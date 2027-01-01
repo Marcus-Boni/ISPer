@@ -216,7 +216,7 @@ pub(crate) fn backup_database() -> Result<String, String> {
     let store = open_store().map_err(|e| e.to_string())?;
     store.backup_to(&dest).map_err(|e| e.to_string())?;
     tracing::info!(path = %dest.display(), "backup do banco gravado");
-    reveal(&dest);
+    let _ = reveal(&dest);
     Ok(dest.display().to_string())
 }
 
@@ -274,10 +274,11 @@ pub(crate) fn reimport_meetings() -> Result<(usize, usize, usize), String> {
 }
 
 /// Abre o Explorer com `path` selecionado.
-fn reveal(path: &Path) {
-    let _ = std::process::Command::new("explorer.exe")
+pub(crate) fn reveal(path: &Path) -> std::io::Result<()> {
+    std::process::Command::new("explorer.exe")
         .raw_arg(format!("/select,\"{}\"", path.display()))
-        .spawn();
+        .spawn()
+        .map(|_| ())
 }
 
 // ---------------------------------------------------------- diagnóstico
@@ -326,7 +327,7 @@ pub(crate) fn export_diagnostics(app: AppHandle) -> Result<String, String> {
         .join(format!("diagnostico-ISPer-{stamp}.zip"));
     std::fs::write(&dest, zip).map_err(|e| e.to_string())?;
     tracing::info!(path = %dest.display(), entries = refs.len(), "diagnóstico exportado");
-    reveal(&dest);
+    let _ = reveal(&dest);
     Ok(dest.display().to_string())
 }
 

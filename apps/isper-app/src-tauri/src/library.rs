@@ -190,78 +190,161 @@ pub(crate) fn rewrite_markdown_with_summary(store: &MeetingStore, id: i64, summa
     }
 }
 
-/// Exporta a reunião ao lado do `.md` (SRT, DOCX ou MD) e abre o arquivo.
-/// Com `clean`, vai a versão do "Otimizar" (Fase 11.3), num arquivo
-/// `-otimizada` ao lado. Devolve o caminho gravado.
+/// Uma pasta para todos os formatos. O perfil de teste nunca usa os Downloads reais.
 #[tauri::command]
-pub(crate) fn export_meeting(
+pub(crate) fn meeting_export_folder(app: AppHandle) -> Result<PathBuf, String> {
+    let state = app.state::<AppState>();
+    if let Some(dir) = state.config.lock_or_recover().meeting_export_dir.clone() {
+        return Ok(dir);
+    }
+    crate::paths::profile_dir()
+        .map(|p| p.join("Downloads"))
+        .or_else(dirs::download_dir)
+        .or_else(|| crate::paths::home_dir().map(|p| p.join("Downloads")))
+        .map(|p| p.join("ISPer"))
+        .ok_or_else(|| crate::i18n::tr(&app, "library.folder.unavailable"))
+}
+
+#[tauri::command]
+pub(crate) async fn choose_meeting_export_folder(
+    app: AppHandle,
+) -> Result<Option<PathBuf>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let mut dialog = app
+        .dialog()
+        .file()
+        .set_title(crate::i18n::tr(&app, "library.folder.choose"));
+    if let Ok(dir) = meeting_export_folder(app.clone()) {
+        dialog = dialog.set_directory(dir);
+    }
+    if let Some(parent) = app.get_webview_window(MAIN) {
+        dialog = dialog.set_parent(&parent);
+    }
+    let picked = tauri::async_runtime::spawn_blocking(move || dialog.blocking_pick_folder())
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let path = picked.into_path().map_err(|e| e.to_string())?;
+    let state = app.state::<AppState>();
+    let mut config = state.config.lock_or_recover();
+    let mut next = config.clone();
+    next.meeting_export_dir = Some(path.clone());
+    config::save(&next).map_err(|e| e.to_string())?;
+    *config = next;
+    Ok(Some(path))
+}
+
+/// Só usa nomes validados do banco, nunca as sugestões de falante da tela.
+fn export_detail(
     id: i64,
-    format: String,
     clean: Option<bool>,
-) -> Result<String, String> {
+) -> Result<(MeetingDetail, Option<String>, bool), String> {
     let store = open_store().map_err(|e| e.to_string())?;
     let mut detail = store
         .get_meeting(id)
         .map_err(|e| e.to_string())?
         .ok_or("reunião não encontrada")?;
-    // Só há versão otimizada quando a reunião foi otimizada (Fase 11.3).
     let clean = clean.unwrap_or(false) && detail.segments.iter().any(|s| s.clean_text.is_some());
     if clean {
         use_clean_text(&mut detail.segments);
     }
-    let format = format.to_lowercase();
-    if format == "agente" {
-        let project = meeting_project_name(&store, &detail);
-        let out = meetings_dir()
-            .map_err(|e| e.to_string())?
-            .join(agent_doc::agent_file_name(&detail, project.as_deref()));
-        let text = agent_doc::to_agent_markdown(&detail, project.as_deref(), clean);
-        std::fs::write(&out, text).map_err(|e| e.to_string())?;
-        reveal_in_explorer(&out);
-        return Ok(out.display().to_string());
+    let project = meeting_project_name(&store, &detail);
+    Ok((detail, project, clean))
+}
+
+/// Cria uma cópia sem substituir uma exportação anterior ou a ata original.
+fn write_export(dir: &Path, stem: &str, ext: &str, bytes: &[u8]) -> std::io::Result<PathBuf> {
+    use std::io::Write;
+    std::fs::create_dir_all(dir)?;
+    for i in 1..=9999 {
+        let name = if i == 1 {
+            format!("{stem}.{ext}")
+        } else {
+            format!("{stem} ({i}).{ext}")
+        };
+        let path = dir.join(name);
+        let mut file = match std::fs::File::create_new(&path) {
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            result => result?,
+        };
+        if let Err(e) = file.write_all(bytes) {
+            drop(file);
+            let _ = std::fs::remove_file(&path);
+            return Err(e);
+        }
+        return Ok(path);
     }
-    let refs = segment_refs(&detail);
+    Err(std::io::ErrorKind::AlreadyExists.into())
+}
+
+fn export_copy(
+    dir: &Path,
+    detail: &MeetingDetail,
+    project: Option<&str>,
+    clean: bool,
+    format: &str,
+) -> Result<PathBuf, String> {
     let m = &detail.meeting;
-    let (ext, bytes): (&str, Vec<u8>) = match format.as_str() {
-        "srt" => ("srt", isper_core::export::to_srt(&refs).into_bytes()),
+    let (ext, bytes) = match format {
+        "srt" => (
+            "srt",
+            isper_core::export::to_srt(&segment_refs(detail)).into_bytes(),
+        ),
         "docx" => (
             "docx",
             isper_core::export::to_docx(
                 &m.title,
                 &m.started_at,
                 m.duration_secs,
-                &refs,
+                &segment_refs(detail),
                 detail.summary.as_deref(),
                 &detail.moments,
             ),
         ),
-        "md" => ("md", meeting_markdown(&detail, None).into_bytes()),
+        "md" => ("md", meeting_markdown(detail, None).into_bytes()),
+        "agente" => (
+            "md",
+            agent_doc::to_agent_markdown(detail, project, clean).into_bytes(),
+        ),
         other => return Err(format!("formato desconhecido: {other}")),
     };
-    let base = match m.md_path.as_deref().map(Path::new) {
-        Some(p) if p.parent().is_some() => p.with_extension(""),
-        _ => meetings_dir()
-            .map_err(|e| e.to_string())?
-            .join(format!("reuniao-{id}")),
-    };
-    let out = if clean {
-        let mut name = base.file_name().unwrap_or_default().to_os_string();
-        name.push("-otimizada");
-        base.with_file_name(name).with_extension(ext)
-    } else {
-        base.with_extension(ext)
-    };
-    std::fs::write(&out, bytes).map_err(|e| e.to_string())?;
-    reveal_in_explorer(&out);
-    Ok(out.display().to_string())
+    let name = agent_doc::agent_file_name(detail, project);
+    let mut stem = name.strip_suffix(".md").unwrap_or(&name).to_string();
+    if format == "md" {
+        stem.push_str(" - Ata");
+    }
+    if clean && format != "agente" {
+        stem.push_str("-otimizada");
+    }
+    write_export(dir, &stem, ext, &bytes).map_err(|e| format!("{} — {e}", dir.display()))
 }
 
-/// Revela o arquivo no Explorer em vez de abri-lo: SRT/DOCX podem não ter
-/// programa associado, e o diálogo "com qual app?" no meio do fluxo irrita.
-fn reveal_in_explorer(path: &Path) {
-    let _ = std::process::Command::new("explorer")
-        .arg(format!("/select,{}", path.to_string_lossy()))
-        .spawn();
+/// O arquivo já existe quando pedimos ao Explorador para selecioná-lo.
+/// A interface distingue falha ao gravar de falha ao abrir a pasta.
+#[tauri::command]
+pub(crate) async fn export_meeting(
+    app: AppHandle,
+    id: i64,
+    format: String,
+    clean: Option<bool>,
+) -> Result<String, serde_json::Value> {
+    let dir = meeting_export_folder(app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (detail, project, clean) = export_detail(id, clean)?;
+        let out = export_copy(
+            &dir,
+            &detail,
+            project.as_deref(),
+            clean,
+            &format.to_lowercase(),
+        )?;
+        reveal(&out).map_err(|e| json!({ "saved": out, "error": e.to_string() }))?;
+        Ok(out.display().to_string())
+    })
+    .await
+    .map_err(|e| json!(e.to_string()))?
 }
 
 /// O nome do projeto da reunião, quando ela tem um que ainda existe.
@@ -273,25 +356,44 @@ fn meeting_project_name(store: &MeetingStore, detail: &MeetingDetail) -> Option<
     })
 }
 
-/// A reunião "pronta para agente" (Fase 11.3) como texto, para o "Copiar
-/// para agente": a versão otimizada com `clean`, quando existe.
-#[tauri::command]
-pub(crate) fn meeting_agent_markdown(id: i64, clean: Option<bool>) -> Result<String, String> {
-    let store = open_store().map_err(|e| e.to_string())?;
-    let mut detail = store
-        .get_meeting(id)
-        .map_err(|e| e.to_string())?
-        .ok_or("reunião não encontrada")?;
-    let clean = clean.unwrap_or(false) && detail.segments.iter().any(|s| s.clean_text.is_some());
-    if clean {
-        use_clean_text(&mut detail.segments);
+/// Omite apenas a seção de notas na cópia solicitada. O banco e as
+/// exportações continuam com a ata completa.
+fn clipboard_markdown(
+    mut detail: MeetingDetail,
+    project: Option<&str>,
+    clean: bool,
+    omit_notes: bool,
+) -> String {
+    if omit_notes {
+        detail.notes = None;
     }
-    let project = meeting_project_name(&store, &detail);
-    Ok(agent_doc::to_agent_markdown(
-        &detail,
+    agent_doc::to_agent_markdown(&detail, project, clean)
+}
+
+#[tauri::command]
+pub(crate) fn meeting_agent_markdown(
+    id: i64,
+    clean: Option<bool>,
+    omit_notes: Option<bool>,
+) -> Result<String, String> {
+    let (detail, project, clean) = export_detail(id, clean)?;
+    Ok(clipboard_markdown(
+        detail,
         project.as_deref(),
         clean,
+        omit_notes.unwrap_or(false),
     ))
+}
+
+#[tauri::command]
+pub(crate) fn copy_agent_markdown(
+    id: i64,
+    clean: Option<bool>,
+    omit_notes: Option<bool>,
+) -> Result<(), String> {
+    let text = meeting_agent_markdown(id, clean, omit_notes)?;
+    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    clipboard.set_text(text).map_err(|e| e.to_string())
 }
 
 /// Evento do progresso do "Otimizar": `{ id, done, total }` em lotes.
@@ -443,6 +545,62 @@ mod tests {
             notes: notes.map(Into::into),
             event: None,
         }
+    }
+
+    #[test]
+    fn copiar_sem_notas_preserva_todo_o_resto_nas_duas_versoes() {
+        for clean in [false, true] {
+            let mut d = detalhe(Some("Resumo de teste"), Some("Nota só minha"));
+            d.moments.push(4.0);
+            d.segments[0].clean_text = Some("Fechamos.".into());
+            if clean {
+                use_clean_text(&mut d.segments);
+            }
+            let full = agent_doc::to_agent_markdown(&d, Some("Portal"), clean);
+            let expected = full.replace("\n## Notas de quem gravou\n\nNota só minha\n", "");
+            assert!(!expected.contains("Nota só minha"));
+            assert_eq!(
+                clipboard_markdown(d.clone(), Some("Portal"), clean, true),
+                expected
+            );
+            assert_eq!(clipboard_markdown(d, Some("Portal"), clean, false), full);
+        }
+    }
+
+    #[test]
+    fn exportacao_nao_sobrescreve_ata_ou_copia_e_mantem_markdown_para_agente() {
+        let dir = std::env::temp_dir().join(format!("ISPer, exportação {}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let mut d = detalhe(Some("## Resumo\nFechado."), Some("Conferir prazo"));
+        d.meeting.title = "Negociação: custo / prazo?".into();
+        d.segments[0].clean_text = Some("Fechamos.".into());
+        let original = dir.join("2026-09-23 10h00 - Op. 1 - Negociação custo prazo.md");
+        std::fs::write(&original, "nota manual").unwrap();
+        d.meeting.md_path = Some(original.display().to_string());
+        use_clean_text(&mut d.segments);
+        let project = Some("Op. 1");
+        let path = export_copy(&dir, &d, project, true, "agente").unwrap();
+        assert_eq!(
+            path,
+            original.with_file_name("2026-09-23 10h00 - Op. 1 - Negociação custo prazo (2).md")
+        );
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            agent_doc::to_agent_markdown(&d, project, true)
+        );
+        assert_eq!(std::fs::read_to_string(&original).unwrap(), "nota manual");
+        d.meeting.md_path = None;
+        for format in ["srt", "docx", "md"] {
+            let p = export_copy(&dir, &d, project, true, format).unwrap();
+            assert_eq!(p.parent(), Some(dir.as_path()));
+            assert_eq!(p.extension().unwrap(), format);
+            assert!(p.metadata().unwrap().len() > 0);
+            std::fs::remove_file(p).unwrap();
+        }
+        assert!(export_copy(&dir, &d, project, false, "exe").is_err());
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_file(original).unwrap();
+        std::fs::remove_dir(dir).unwrap();
     }
 
     #[test]
