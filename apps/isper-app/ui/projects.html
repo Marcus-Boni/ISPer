@@ -57,7 +57,9 @@
   .linkish { background: none; border: none; padding: 0; font: inherit; font-size: 12px; color: var(--accent-2); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 
   .mtools { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; }
-  .mtools .field { max-width: 320px; }
+  .mtools .field { max-width: 400px; min-width: 0; }
+  .mrow .match { color: var(--accent-2); font-size: 12px; }
+  .mrow .title, .mrow .ex { overflow-wrap: anywhere; }
   .month { font-size: 12px; font-weight: 600; color: var(--muted); margin: 18px 0 6px; }
   .mlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .mrow {
@@ -70,9 +72,14 @@
   .mrow .title { font-weight: 600; }
   .mrow .meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
   .mrow .ex { grid-column: 2 / -1; font-size: 13px; color: var(--ink-2); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .mrow .acts { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .mrow .acts { grid-row: 1; grid-column: 3; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
   .mrow select { width: auto; max-width: 200px; padding: 4px 8px; font-size: 12.5px; }
-  @media (max-width: 620px) { .mrow { grid-template-columns: 1fr; } .mrow .ex { grid-column: 1; } .mrow .acts { justify-content: flex-start; } }
+  @media (max-width: 980px) {
+    .mrow { grid-template-columns: 62px minmax(0, 1fr); }
+    .mrow .acts { grid-column: 2; grid-row: auto; }
+    .mrow .ex { margin-block: 2px; }
+    .mrow select { max-width: min(200px, 100%); }
+  }
   .none { color: var(--muted); font-size: 13px; padding: 10px 0; }
   .placeholder { color: var(--muted); padding: 60px 20px; text-align: center; display: grid; gap: 12px; justify-items: center; line-height: 1.5; }
   .placeholder .empty-art { width: 56px; }
@@ -170,7 +177,11 @@
       if (o.archived.some((c) => c.project.id === selected)) det.open = true;
       side.appendChild(det);
     }
-    $('summary').textContent = t('projects.summary', { n: o.total_meetings, p: o.active.length, s: o.no_project.meetings });
+    $('summary').textContent = t('projects.summary', {
+      meetings: t('projects.meetings-n', { n: o.total_meetings }),
+      projects: t('projects.active-n', { n: o.active.length }),
+      s: o.no_project.meetings,
+    });
   }
 
   // ------------------------------------------------------------ página
@@ -179,7 +190,7 @@
     d.append(el('div', 'v', v), el('div', 'k', k));
     return d;
   }
-  const openMeeting = (id, at) => invoke('open_meeting_at', { meetingId: id, at: at == null ? null : at }).catch((e) => toast(t('common.error', { e }), 'err'));
+  const openMeeting = (id, at = null, query = null) => invoke('open_meeting_at', { meetingId: id, at, query }).catch((e) => toast(t('common.error', { e }), 'err'));
 
   // Mês da reunião a partir de "dd/mm/aaaa hh:mm".
   function monthOf(startedAt) {
@@ -209,7 +220,7 @@
     return s;
   }
 
-  function meetingRow(m) {
+  function meetingRow(m, query) {
     const li = el('li', 'mrow');
     li.tabIndex = 0;
     li.setAttribute('role', 'button');
@@ -223,6 +234,9 @@
     if (m.has_summary) meta.appendChild(el('span', 'chip chip-ok', t('library.ai-summary')));
     if (m.decisions) meta.appendChild(el('span', 'chip chip-info', t('projects.validated-n', { n: m.decisions })));
     if (m.source_name) meta.appendChild(el('span', 'chip', t('library.source.chip')));
+    if (query && !m.title.toLowerCase().includes(query.toLowerCase())) {
+      meta.appendChild(el('span', 'match', t('projects.view-match')));
+    }
     main.appendChild(meta);
     const acts = el('div', 'acts');
     if (!page.project && overview.active.length) acts.appendChild(projectSelect(m));
@@ -242,17 +256,22 @@
       });
     });
     acts.appendChild(del);
-    li.append(when, main, acts);
+    li.append(when, main);
     if (m.summary_excerpt) li.appendChild(el('p', 'ex', m.summary_excerpt));
-    li.addEventListener('click', () => openMeeting(m.id));
-    li.addEventListener('keydown', (ev) => { if (ev.target === li && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); openMeeting(m.id); } });
+    li.appendChild(acts);
+    const open = () => openMeeting(m.id, null, query || null);
+    li.addEventListener('click', open);
+    li.addEventListener('keydown', (ev) => { if (ev.target === li && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); open(); } });
     return li;
   }
 
-  function renderMeetings(box) {
+  // A página já delimita o projeto, inclusive os arquivados e "Sem projeto".
+  // Mantém sua ordem e cruza apenas os IDs com a busca literal da Biblioteca.
+  function renderMeetings(box, count, query, matches) {
     box.replaceChildren();
-    const q = filter.trim().toLowerCase();
-    const list = page.meetings.filter((m) => !q || (m.title + ' ' + (m.summary_excerpt || '')).toLowerCase().includes(q));
+    box.removeAttribute('aria-busy');
+    const list = matches ? page.meetings.filter(m => matches.has(m.id)) : page.meetings;
+    count.textContent = String(list.length);
     if (!page.meetings.length) {
       box.appendChild(el('p', 'none', page.project ? t('projects.no-meetings') : t('projects.no-project-clear')));
       return;
@@ -267,7 +286,7 @@
         ul = el('ul', 'mlist');
         box.appendChild(ul);
       }
-      ul.appendChild(meetingRow(m));
+      ul.appendChild(meetingRow(m, query));
     }
   }
 
@@ -354,33 +373,69 @@
       }
 
       const hm = el('h3', 'eyebrow', t('projects.meetings'));
-      hm.appendChild(el('span', 'c', String(page.meetings.length)));
+      const count = el('span', 'c');
+      hm.appendChild(count);
       box.appendChild(hm);
       const list = el('div');
-      if (page.meetings.length > 5) {
+      if (page.meetings.length) {
         const tools = el('div', 'mtools');
         const q = el('input', 'field');
         q.type = 'search';
         q.id = 'pfilter';
         q.value = filter;
         q.placeholder = t('projects.filter-ph');
-        q.setAttribute('aria-label', t('projects.filter-ph'));
-        q.addEventListener('input', () => { filter = q.value; renderMeetings(list); });
+        q.setAttribute('aria-label', q.placeholder);
+        let timer, request = 0;
+        const search = () => {
+          clearTimeout(timer);
+          const mine = ++request;
+          filter = q.value;
+          const query = filter.trim();
+          if (!query) return renderMeetings(list, count, '');
+          count.textContent = '';
+          list.setAttribute('aria-busy', 'true');
+          list.replaceChildren(el('p', 'none', t('projects.searching')));
+          timer = setTimeout(async () => {
+            if (!list.isConnected) return;
+            try {
+              const rows = await invoke('list_meetings', { query });
+              if (mine !== request || !list.isConnected) return;
+              renderMeetings(list, count, query, new Set(rows.map(m => m.id)));
+            } catch (e) {
+              if (mine !== request || !list.isConnected) return;
+              list.removeAttribute('aria-busy');
+              list.replaceChildren(el('p', 'none', t('common.error', { e })));
+            }
+          }, 200);
+        };
+        q.addEventListener('input', search);
         tools.appendChild(q);
         box.appendChild(tools);
-      }
-      renderMeetings(list);
+        search();
+      } else renderMeetings(list, count, '');
       box.appendChild(list);
     });
   }
 
   // --------------------------------------------------------- dados
+  let pageRequest = 0;
   async function select(key) {
-    if (selected !== key) filter = '';
+    const mine = ++pageRequest;
+    if (selected !== key) {
+      filter = '';
+      $('page').replaceChildren();
+    }
     selected = key;
     document.querySelectorAll('.pitem').forEach((b) => b.setAttribute('aria-current', String((b.dataset.key === '' ? null : b.dataset.key) === key)));
-    try { page = await invoke('project_page', { projectId: key }); }
-    catch (e) { toast(t('common.error', { e }), 'err'); page = null; }
+    try {
+      const next = await invoke('project_page', { projectId: key });
+      if (mine !== pageRequest || selected !== key) return;
+      page = next;
+    } catch (e) {
+      if (mine !== pageRequest || selected !== key) return;
+      toast(t('common.error', { e }), 'err');
+      page = null;
+    }
     renderPage();
   }
 
@@ -395,7 +450,9 @@
     // ativo; sem projetos, "sem projeto".
     const all = [...overview.active, ...overview.archived].map((c) => c.project.id);
     if (!picked || selected === undefined || (selected !== null && !all.includes(selected))) {
-      selected = overview.active.length ? overview.active[0].project.id : null;
+      const first = overview.active.length ? overview.active[0].project.id : null;
+      if (selected !== first) filter = '';
+      selected = first;
     }
     // Digitando no filtro: a lista espera.
     if (document.activeElement && document.activeElement.id === 'pfilter') return;

@@ -370,7 +370,7 @@ pub(crate) fn finish_meeting(
     // passe final descarta estes vetores e indexa o texto dele.
     index_meeting_background(app, meeting_id);
 
-    // O que fazer com a reunião pronta: notificar (padrão), abrir o .md ou nada.
+    // Ação configurada para a reunião pronta. O padrão é notificar.
     let after = app
         .state::<AppState>()
         .config
@@ -385,6 +385,7 @@ pub(crate) fn finish_meeting(
         .unwrap_or(false);
     match after.as_str() {
         "open" => open_file(&md_path),
+        "reveal" => reveal_saved_minutes(app, meeting_id, &title, &md_path),
         "silent" => {}
         _ => notify_meeting_saved(
             app,
@@ -490,6 +491,40 @@ pub(crate) fn open_file(path: &Path) {
     let _ = std::process::Command::new("cmd")
         .args(["/C", "start", "", &path.to_string_lossy()])
         .spawn();
+}
+
+/// Mostra a ata original. Se o Explorador falhar, oferece a própria reunião
+/// na Biblioteca, inclusive quando o Windows não mostrar a notificação.
+pub(crate) fn reveal_saved_minutes(app: &AppHandle, id: i64, title: &str, path: &Path) {
+    let result = std::fs::metadata(path).and_then(|metadata| {
+        if metadata.is_file() {
+            reveal(path)
+        } else {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "o caminho da ata não é um arquivo",
+            ))
+        }
+    });
+    if let Err(e) = result {
+        tracing::warn!(meeting_id = id, arquivo = %path.display(), "não consegui mostrar a ata: {e}");
+        let heading = crate::i18n::tr(app, "notify.meeting-saved");
+        let hint = crate::i18n::tr(app, "notify.meeting-reveal-failed");
+        let app2 = app.clone();
+        let shown = notify::show(
+            notify::Toast {
+                title: &heading,
+                line1: title,
+                line2: Some(&hint),
+                silent: true,
+            },
+            move || open_library_at(&app2, id),
+        );
+        if let Err(e) = shown {
+            tracing::warn!(meeting_id = id, "notificação indisponível: {e}");
+            open_library_at(app, id);
+        }
+    }
 }
 
 /// O trecho do aviso que pergunta o projeto (Fase 11.1), quando a reunião

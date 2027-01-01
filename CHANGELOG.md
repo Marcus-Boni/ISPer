@@ -11,6 +11,35 @@ bata com ela.
 
 ## [Unreleased]
 
+## [0.33.0] - 2027-01-01
+
+A Biblioteca ficou organizada em torno do fluxo real de uso: exportar o `.md`
+completo direto para a pasta escolhida (já selecionado no Explorador), copiar
+o mesmo Markdown para um agente e otimizar com IA quando quiser. A tela de
+Projetos agora busca também nas transcrições e abre direto no trecho encontrado,
+a cópia fica acessível durante a leitura (inclusive sem notas pessoais) e o ISPer
+pode abrir o Explorador na ata original assim que terminar de salvar.
+
+### Adicionado
+- **Busca em Projetos.** Encontre uma frase no resumo ou na transcrição e
+  abra a Biblioteca no trecho, com o projeto e a busca preservados.
+- **Cópia durante a leitura.** A barra fixa oferece a cópia em Markdown
+  quando as ações saem da tela. Em “Mais ações”, dá para omitir as notas
+  pessoais de uma cópia sem alterar a ata.
+- **Mostrar a ata no Explorador.** Ao salvar uma reunião ou concluir uma
+  nova importação, o ISPer pode selecionar o arquivo original. A opção
+  fica nas configurações de reuniões e vem desligada.
+
+### Alterado
+- **Biblioteca.** “Exportar .md” salva a reunião completa e seleciona o
+  arquivo no Explorador. “Copiar .md para agente” copia o mesmo Markdown.
+  “Otimizar e copiar .md” usa a IA configurada para limpar as falas antes
+  da cópia. A versão original continua disponível.
+- **Pasta de exportação.** A Biblioteca mostra o destino e lembra a pasta
+  escolhida. O padrão é Downloads\ISPer. Novas cópias com o mesmo nome
+  ganham um número. Word, legendas, ata simples e ações de gerenciamento
+  ficam em “Mais ações”.
+
 ## [0.32.0] - 2026-12-14
 
 O ditado longo fica pronto quase na hora: o ISPer transcreve enquanto você
@@ -1291,7 +1320,8 @@ dia e de noite, em português ou em inglês, e utilizável só pelo teclado.
 - Loopback por processo (só o Teams), diarização com sherpa-onnx, Biblioteca
   de reuniões e ditados, indicador arrastável com modo mini.
 
-[Unreleased]: https://github.com/Marcus-Boni/ISPer/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/Marcus-Boni/ISPer/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.31.0...v0.32.0
 [0.31.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/Marcus-Boni/ISPer/compare/v0.29.0...v0.30.0

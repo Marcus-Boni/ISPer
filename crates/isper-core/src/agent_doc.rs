@@ -204,7 +204,8 @@ pub fn agent_file_name(d: &MeetingDetail, project: Option<&str>) -> String {
             .trim_end_matches(['.', ' '])
             .to_string()
     };
-    let mut parts = vec![stamp];
+    // Uma data importada também pode conter separadores de caminho.
+    let mut parts = vec![clean(&stamp, 16)];
     if let Some(p) = project.map(|p| clean(p, 40)).filter(|p| !p.is_empty()) {
         parts.push(p);
     }

@@ -61,12 +61,19 @@ try {
   $s0 = Wait-Lib { param($s) $s.btn }
   Check ($s0.btn.text -eq 'Otimizar' -and -not $s0.view -and @($s0.lines).Count -ge 3) "a reuniao abre com 'Otimizar' e sem alternador"
 
+  # Atalhos principais mesmo quando a reuniao nao tem .md de origem.
+  $quick = EvJson 'library.html' 'JSON.stringify(["export-agente", "copy-agent", "optimize-copy"].every(id => document.getElementById(id)?.offsetWidth > 0) && document.getElementById("meeting-actions").hidden)'
+  Check $quick "Markdown e copiar ficam visiveis, acoes secundarias ficam recolhidas"
+  Click-Lib 'document.querySelector(".actions [aria-controls]")' | Out-Null
+  Check (EvJson 'library.html' 'JSON.stringify(document.getElementById("export-docx").offsetWidth > 0 && document.getElementById("export-srt").offsetWidth > 0)') "Mais acoes mostra Word e legendas"
+
   # 1) Sem IA: o aviso diz onde configurar, e nada muda.
   Click-Lib 'document.getElementById("optimize")' | Out-Null
   $s1 = Wait-Lib { param($s) $s.toast -like '*Configura*' }
   Check ($s1.toast -like '*Intelig*' -and -not $s1.view) "sem IA, o aviso manda para Configuracoes -> Inteligencia ('$($s1.toast)')"
 
   # 2) Com a IA de mentira: otimiza, mostra a versao limpa.
+  Click-Lib 'document.querySelector(".actions [aria-expanded=false]")' | Out-Null
   Set-Content -Path $llmToml -Encoding ASCII -Value @("provider = `"openai`"", "model = `"fake-agente`"", "base_url = `"$llmBase`"")
   Click-Lib 'document.getElementById("optimize")' | Out-Null
   $s2 = Wait-Lib { param($s) $s.view -eq 'clean' }
@@ -106,6 +113,13 @@ try {
   Check ("$orig" -like '*transcricao: original*' -and "$orig" -like '*hum, vamos fechar*') "na Original, vai a transcricao como foi"
   $apath = Invoke-Isper 'export_meeting' "{ id: 9101, format: 'agente', clean: true }" 'library.html'
   Check ("$apath" -like '*2026-11-20 10h00 - Alinhamento do portal.md' -and (Test-Path -LiteralPath "$apath")) "exportar para agente grava com o nome padronizado ($apath)"
+
+  $folder = Invoke-Isper 'meeting_export_folder' '{}' 'library.html'
+  Check ($folder -eq (Join-Path $script:E2EProfile 'Downloads\ISPer') -and (Split-Path -Parent "$apath") -eq $folder) "o destino usa Downloads do perfil de teste"
+  if (Test-Path -LiteralPath "$apath") {
+    $saved = Get-Content -LiteralPath "$apath" -Raw -Encoding UTF8
+    Check ($saved.TrimEnd() -ceq "$md".TrimEnd()) "o .md exportado corresponde ao texto para agente"
+  }
 
   # 5) Em ingles, as chaves existem.
   Invoke-Isper 'set_ui_lang' "{ lang: 'en' }" | Out-Null

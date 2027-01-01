@@ -215,6 +215,19 @@ try {
   $sideNames = @($p0.side | ForEach-Object { $_.name })
   Check ((($sideNames | Select-Object -First 3) -join '|') -eq 'MRP|Portal do Cliente|Sem projeto' -and ($sideNames -contains 'Estoque')) "a lista tem os ativos, Sem projeto e o arquivado ($($sideNames -join ', '))"
   Check ($p0.h2 -eq 'MRP' -and (@($p0.meetings) -contains 'Revisao do backlog') -and @($p0.tiles)[0] -eq '1') "abre no primeiro projeto, com a reuniao dele ($($p0.h2): $(@($p0.meetings) -join ', '))"
+  # Uma frase no fim da transcricao e tambem fora de MRP. A versao limpa
+  # da fala nao tem a frase. A busca deve abrir a original e manter o filtro.
+  $py = "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.executemany('INSERT INTO segments(meeting_id,speaker,start_secs,end_secs,text,clean_text) VALUES (?,?,?,?,?,?)', [(9001,'Eu',n*10,n*10+4,'fala de teste',None) for n in range(80)]+[(9001,'Eu',810,814,'marcador 50%_A','editado'),(9002,'Eu',2,5,'marcador 50%_A',None)]); c.commit()"
+  & python -c $py $db
+  Ev 'projects.html' 'const f = document.getElementById("pfilter"); f.value = "50%_A"; f.dispatchEvent(new Event("input")); true' | Out-Null
+  $hit = Wait-Js 'projects.html' 'JSON.stringify({n:document.querySelectorAll(".mrow").length, match:!!document.querySelector(".mrow .match")})' { param($s) $s.match }
+  Check ($hit.match -and $hit.n -eq 1) "busca na transcricao de um projeto com uma unica reuniao"
+  Ev 'projects.html' 'document.querySelector(".mrow").click(); true' | Out-Null
+  $found = Wait-Js 'library.html' 'JSON.stringify({n:document.querySelectorAll("#list .item").length, mark:document.querySelector(".seg mark.cur")?.textContent, quick:document.getElementById("copy-scrolled")?.offsetWidth > 0, view:document.querySelector(".seg-toggle [aria-checked=true]")?.dataset.v})' { param($s) $s.mark -and $s.quick -and $s.n -eq 1 }
+  Check ($found.view -eq 'orig' -and $found.mark -eq '50%_A' -and $found.quick -and $found.n -eq 1) "Biblioteca abre no trecho original, com atalho fixo e sem misturar projetos"
+  Ev 'library.html' 'document.getElementById("clear").click(); true' | Out-Null
+  Set-Select 'library.html' '#projfilter' 'Todos os projetos' | Out-Null
+  Invoke-Isper 'open_projects_window' | Out-Null
   Pick-Project 'Portal do Cliente'
   $p1 = Wait-Js 'projects.html' $pj { param($s) $s.h2 -eq 'Portal do Cliente' }
   Check ((@($p1.tasks) -contains 'Revisar backlog com o time') -and @($p1.meetings).Count -eq 0) "Portal do Cliente mostra a tarefa aberta e nenhuma reuniao"
